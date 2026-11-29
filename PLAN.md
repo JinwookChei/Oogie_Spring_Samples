@@ -237,15 +237,15 @@ M6에서 👀로 넘긴 `postHandle`·`afterCompletion`과 여러 Interceptor �
 M7에서 만든 `ReviewRestController`(상세·작성)를 **CRUD 전체**로 넓히고, 교안 후반부(Swagger·CORS·RestClient)를 맛집 노트에 붙인다.
 
 **10-1. CRUD 완성 (교안 TODO 04~07)** 🔍
-- [ ] 목록·검색 `GET` → `@ModelAttribute ReviewSearch`(쿼리스트링, body 없음) → 200
-- [ ] 수정 `PUT /{rno}` → `@RequestBody` + 세션 mno → 200 + 수정된 리뷰 (교안 ⚠️: URL에 대상 번호를 넣는다)
-- [ ] 삭제 `DELETE /{rno}` → **204 No Content**
-- [ ] 남의 글 수정·삭제 → **403** `ProblemDetail` 확인 (핸들러는 M8 8-6에서 이미 만듦 → 테스트만 추가)
-- [ ] `ReviewRestControllerTest`에 목록·수정·삭제·403 테스트 추가 (`jsonPath`, `status().isNoContent()`)
+- [x] 목록·검색 `GET` → `@ModelAttribute ReviewSearch`(쿼리스트링, body 없음) → 200
+- [x] 수정 `PUT /{rno}` → `@RequestBody` + 세션 mno → 200 + 수정된 리뷰 (교안 ⚠️: URL에 대상 번호를 넣는다)
+- [x] 삭제 `DELETE /{rno}` → **204 No Content**
+- [x] 남의 글 수정·삭제 → **403** `ProblemDetail` 확인 (핸들러는 M8 8-6에서 이미 만듦 → 테스트만 추가)
+- [x] `ReviewRestControllerTest`에 목록·수정·삭제·403 테스트 추가 (`jsonPath`, `status().isNoContent()`)
 
 **10-2. URL 정리 + API Versioning (교안 6장, TODO 01)** 🔍 짧게
-- [ ] 👀 Spring 7 `configureApiVersioning()` + `usePathSegment(1, ...)` 개념 (교안: "소개에 의의")
-- [ ] 🔍 URL을 교안·샘플 관례대로 `/api/v1/reviews`로 바꾸기 (복수형 + 버전). 테스트의 URL도 같이 수정
+- [x] 👀 Spring 7 `configureApiVersioning()` + `usePathSegment(1, ...)` 개념 (교안: "소개에 의의")
+- [x] 🔍 URL을 교안·샘플 관례대로 `/api/v1/reviews`로 바꾸기 (복수형 + 버전). 테스트의 URL도 같이 수정
 
 **10-3. Swagger (교안 19~24장, TODO 08)** 🔍 설정만
 - [ ] `springdoc-openapi-starter-webmvc-ui` 의존성 추가 (Boot 4 → **3.x** 버전, FW_10 `pom.xml` 참고)
@@ -422,3 +422,4 @@ Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configur
 | 2026-11-27 | **M8 완료** | 셀프 체크 8~14는 교육생 요청으로 튜터 정리(Accept 헤더, catch 삭제, 화면/API Advice 분리, `basePackageClasses` = 패키지 전체, RuntimeException 상속 이유, 고칠 수 있는 오류는 Controller catch, 415→500을 그림 ②로). 질문: BasicErrorController 자동 설정. Notion 업로드. ⏸️ `/review/abc` 400→500은 알려진 한계로 남김. **다음: M9 Interceptor 심화** |
 | 2026-11-27 | M9 시작 | 개념 확인 1~4(세 메서드 시점, 여러 개 순서 = 양파 껍질, 싱글톤 필드 위험 → request 속성, Advice 처리 시 `ex` null). 9-1 `LoggingInterceptor` 작성·1차 리뷰(🔧 3개는 교육생 요청으로 튜터 수정), 컴파일 OK·아직 미등록. 질문: Interceptor 순서 정하는 곳(`addInterceptors` 호출 순서·`.order()`). **다음: 9-1 `postHandle` 틀 정리 → 9-2** (`STUDY_LOG.md` M9 📌) |
 | 2026-11-29 | **M9 완료** | 9-1 `postHandle` 삭제로 마무리. 9-2 `instanceof HandlerMethod` → "Controller#메서드" 로그(preHandle, 본문은 교육생 요청으로 튜터 작성). 9-3 Logging `/**`·`/upload/**` 제외·`order(0)`, LoginCheck `order(1)`(처음엔 반대 → 수정). 9-4 비로그인 `/review/write` 로그로 "막혀도 Logging의 처리 대상·요청 끝은 찍힘" 확인. 9-5 `addViewControllers("/")`로 `MainController` 삭제, 테스트 통과. 셀프 체크 4/5(Q1 after 누락, Q4 null). 트러블슈팅: 다른 탭에서 Organize Imports. 질문: 현업의 `addViewControllers`. Notion 업로드. **다음: M10 REST API 심화** |
+| 2026-11-29 | M10 10-1·10-2 완료, 10-3 설명까지 | 10-1 `ReviewRestController` CRUD: 목록·검색 GET(`@ModelAttribute ReviewSearch`), 수정 PUT(URL rno 우선, 수정 후 다시 조회), 삭제 DELETE 204. 401 경로 `return` 누락과 mno 자리에 rno를 넘긴 실수 수정. 테스트 ⑧~⑪은 교육생 요청으로 튜터 작성, 11개 통과. 10-2 `/api/v1/reviews` + 👀 API Versioning. 교육생 요청: 명세마다 메서드명은 튜터가 정함. 질문: 수정 후 다시 조회하는 이유. 트러블슈팅: 명령줄에 JDK 없음 → STS 기준으로 검증. 10-3 Swagger 개념(교안 19·20장)과 명세 전달. **다음: 10-3 pom·`SwaggerConfig` 작성** (`STUDY_LOG.md` M10 📌) |

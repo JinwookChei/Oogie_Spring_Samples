@@ -1298,3 +1298,77 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 2. 9-2 명세 제시: `handler`가 `HandlerMethod`일 때만 "Controller#메서드" 로그 (교안 Interceptor 해당 장 다시 읽고, FW_09 `LoggingInterceptor` 관례 확인). 개념 Q: "정적 리소스 요청이면 handler는 무슨 타입일까?"
 3. 이어서 9-3 `WebConfig.addInterceptors()` 등록 + 순서(`.order()` 또는 호출 순서) — 앞서 한 질문(❓) 이어서
 </details>
+
+---
+
+## M10. REST API 심화 — 🔄 진행 중 (2026-11-29 시작)
+
+> 교안: Notion [REST API] 4·5·6·11·14·17~35장 · 샘플: FW_10 (`MemberRestController`/`AuthRestController`, `RestExceptionHandler`, `SwaggerConfig`, `EtcRestController`, `BingClient`)
+
+### ✅ 한 일
+- (2026-11-29) 시작: 교안 4·5·17장 설명 (URL 규칙, 메서드별 동작, PUT vs PATCH, TODO 04~07 표)
+
+### 📚 배운 개념
+- **URL = 자원(명사, 복수형), 행위 = HTTP 메서드**: `POST /review/1/delete`(MVC 방식) → `DELETE /reviews/1`(REST 방식). 목록 `/reviews` / 하나 `/reviews/{rno}`. 필터·정렬·페이지는 쿼리스트링
+- **메서드별 받는 방법·응답**: 목록·검색 GET → `@ModelAttribute`(body 없음) 200 / 상세 GET `@PathVariable` 200·404 / 작성 POST `@RequestBody` 201 / 수정 PUT `/{rno}` + `@RequestBody` 200 / 삭제 DELETE `/{rno}` 204
+- **PUT vs PATCH**: PUT = 통째로 교체(안 보낸 필드는 규약상 null), PATCH = 보낸 필드만. 멱등: GET·PUT·DELETE ⭕, POST ❌
+
+- **(2026-11-29) Swagger (교안 19~20장)**: 코드(어노테이션)를 읽어 **API 명세서를 자동으로** 만들고, 화면에서 바로 호출(Execute)까지. OpenAPI = 표준 형식, Swagger = 도구(UI), SpringDoc = Spring 코드 → OpenAPI 문서 + Swagger UI 붙여 주는 라이브러리. `/v3/api-docs`(원본 JSON) → `/swagger-ui.html`(화면). **Boot 4 ↔ springdoc 3.x** 버전 짝 주의. `GroupedOpenApi` + `pathsToMatch`로 경로별 그룹, 어느 그룹에도 안 걸리면 문서에 안 나옴
+
+### 🙋 내 답변과 피드백
+- **(2026-11-29) M10 개념 확인**
+  - Q1 "검색 GET은 왜 `@ModelAttribute`?" → "GET은 body가 없어서" ⭕ 보충: 검색 조건은 **쿼리스트링**(`?keyword=라멘`)으로 옴 → `@ModelAttribute`가 파라미터 이름 = 필드 이름(setter)으로 객체에 채움. MVC `/review/list`와 똑같은 방식. `@RequestBody`는 body의 JSON을 읽는 것이라 body가 없으면 400
+  - Q2 "삭제 성공은 왜 204?" → "돌려줄 데이터가 없어서" ⭕ (교안 18장 Q4와 같음). `ResponseEntity.noContent().build()`
+  - Q3 "PUT은 왜 `/{rno}`?" → 답 없이 넘어감 → 튜터 설명: URL = 자원의 주소. 조회·삭제는 `/review/3`인데 수정만 `/review`면 "3번 리뷰"라는 같은 자원이 다른 주소가 됨. URL만 보고(로그·권한 검사·Interceptor 경로 패턴) 대상을 알 수 있음. body의 rno는 **URL 값으로 덮어쓴다**(둘이 다르면 URL이 기준)
+
+- **(2026-11-29) 10-1-① 목록 API 리뷰**
+  - 1차: 메서드(`@GetMapping` 경로 없음, `@ModelAttribute ReviewSearch`, `ResponseEntity.ok(list)`) ⭕ 그런데 **`controller` 패키지에 같은 이름의 새 클래스**로 만듦 → 🔧 ① 예외 담당이 `MvcExceptionHandler`로 바뀌어 에러가 HTML로 나감(교안 17장 ⚠️) ② 같은 빈 이름 `reviewRestController` ③ 한 자원의 API가 두 파일로 나뉨 → 기존 `restcontroller/ReviewRestController`로 옮기기
+  - 2차: 옮겼지만 **기존 `detail()`(GET `/{rno}`) 자리를 덮어씀** → 상세 API가 사라지고 목록 메서드 이름이 `detail`. `PathVariable` import는 남았지만 안 씀 → 🔧 상세 메서드 복구(git diff로 원래 코드 확인 가능), 목록 메서드 이름은 `list`/`searchReview`처럼 하는 일대로
+
+  - (2026-11-29) 교육생 요청: "앞으로 메서드명도 튜터가 지어 줘" → 명세마다 이름 명시. M10 이름표: `list`·`detail`·`write`·`update`·`delete`
+  - 3차: `list` 이름 변경 + `detail`(GET `/{rno}`) 복구 ⭕ (STS 자동 빌드로 class 갱신 확인). 💅 순서가 detail → list (목록을 위로 올리면 읽기 좋음, 동작엔 영향 없음). JUnit 결과는 교육생 확인 대기
+
+- **(2026-11-29) 10-1-② `update` 1차 리뷰**
+  - 👍 `@PutMapping("/{rno}")`, `@PathVariable`+`@RequestBody`+`HttpSession`, `review.setRno(rno)`(URL 기준), image `null`, 수정 후 `selectDetail`로 다시 조회 → `ok`
+  - 🔧 59행 `return` 빠짐 → 401 응답을 만들기만 하고 버림 → 비로그인도 아래로 계속 진행
+  - 🔧 62행 `updateReview(rno, ...)` → 첫 인자는 **로그인 회원 번호(mno)**. 지금은 리뷰 번호를 작성자 번호로 넘김 → 권한 검사가 "리뷰 작성자 == 리뷰 번호"를 비교. 예: 3번 회원이 쓴 3번 리뷰는 **비로그인 누구나** 수정 가능(59행과 겹쳐서), 내 리뷰는 오히려 403
+  - 💅 반환 타입 `ResponseEntity<Object>` → `write`처럼 `ResponseEntity<Review>` (`.build()`도 그대로 됨). 변수 이름 `member` → 다른 메서드와 같은 `loginUser`
+
+  - 2차: `return` 추가, `updateReview(loginUser.getMno(), ...)`, `ResponseEntity<Review>`, `loginUser`로 통일 → 4개 모두 ⭕ (STS 빌드 17:51 갱신). **10-1-② 완료**
+
+- **(2026-11-29) 10-1-③ `delete` 리뷰** — `@DeleteMapping("/{rno}")`, 401 `return`, `deleteReview(rno, loginUser.getMno())` **순서 맞음**(update와 반대인 걸 확인), `noContent().build()` ⭕ 💅 반환 타입 `ResponseEntity<Review>` → 명세는 `<Void>`(본문 없음을 타입으로 표시, 컴파일은 둘 다 됨), `loginUser	 ==` 공백. **CRUD 5개 완성** → 다음: 테스트 ⑧~⑪
+
+- **(2026-11-29) 10-1-④ 테스트 ⑧~⑪ — 교육생 요청으로 튜터 작성**: ⑧ `list_ok`(`$.length()`, `$[0].title`, `argThat`으로 keyword 바인딩 확인) ⑨ `update_ok`(body rno=99여도 URL 1 기준, `verify(updateReview(eq(2), argThat(rno==1), isNull()))`) ⑩ `update_forbidden_403`(void → `doThrow().when().updateReview(anyInt(), any(), any())`) ⑪ `delete_noContent`(204, `verify(deleteReview(1, 2))`). 실행 결과는 교육생 STS 확인 대기
+  - → 교육생 STS JUnit: **11개 전부 통과** ✅ **10-1 완료**
+
+- **(2026-11-29) 10-2 URL 정리** — 교육생: `@RequestMapping("/api/v1/reviews")` ⭕ (클래스 한 줄로 API 5개 전부 바뀜). 테스트 URL 11곳 + 주석 1곳은 **교육생 요청으로 튜터 변경**. 👀 `configureApiVersioning()`(`usePathSegment(1, ...)`, `addSupportedVersions`, `setDefaultVersion`)은 설명만, 설정은 안 넣음(교안 "소개에 의의", Swagger 미지원, FW_10도 URL에 v1 직접). 확인 Q(v2를 만들면 v1 앱은?) → 답 없이 넘어감 → 튜터 설명: v1 주소·메서드를 **그대로 두면** 옛 앱은 계속 v1을 호출해 안 깨짐, 새 앱만 v2. 사용자가 다 옮기면 v1을 공지 후 종료. JUnit 재실행 **11개 통과** ✅ **10-2 완료**
+
+### 🛠️ 트러블슈팅
+- **(2026-11-29) 튜터 쪽 검증 도구 문제**: 이 세션 후반에 Claude가 PowerShell로 돌린 `mvnw` 결과(compile EXIT=0, surefire 리포트)가 **실제로 새로 실행된 결과가 아니었음**(리포트가 옛것: `ReviewRestControllerTest` 4개로 나옴, 실제 7개). → 9-5 "테스트 전부 통과", M9 마지막 compile OK는 **검증 안 된 것**으로 정정. 앞으로 테스트는 교육생이 STS `Run As > JUnit Test`로 돌린 결과를 기준으로. 원인: 이 PC의 명령줄엔 **JDK가 없음**(`java -version` 출력 없음, `C:\Program Files\Java` 없음) → `mvnw`가 아무것도 못 하고 끝남. STS는 자체 JRE로 빌드하므로 STS의 자동 빌드(`.class` 갱신 시각)와 JUnit 창이 유일한 실행 근거
+
+### ❓ 내가 한 질문
+
+- **(2026-11-29) 수정 후 왜 `selectDetail(rno)`로 다시 꺼내나? 파라미터 `review`를 반환하면 안 되나?** → 파라미터 `review` = **클라이언트가 보낸 것**, 다시 조회 = **DB에 실제로 저장된 것**. ① body에 없는 필드는 비어 있음: `{title, content, rating}`만 보내면 `mno` 0, `createdAt` null ② UPDATE SQL이 바꾸는 건 `title·content·rating·image_name` 4개뿐 → body에 `"createdAt":"2000-01-01"`·`"mno":99`를 넣어 보내면 응답엔 그대로 나오지만 DB는 안 바뀜 = **응답이 거짓말** ③ 대가는 SELECT 1번 더. 실무에선 다시 조회(정확) / 204만(본문 없음) / body 그대로(간단, 위험 감수) 중 팀이 고름 → 맛집 노트는 다시 조회
+
+### ⏭️ 남은 일
+- [x] 10-1 CRUD 완성: 목록·검색 GET / 수정 PUT / 삭제 DELETE 204 / 남의 글 403 테스트 / `ReviewRestControllerTest` 추가 (2026-11-29, 테스트 11개 통과)
+- [x] 10-2 URL `/api/v1/reviews` + 👀 API Versioning (2026-11-29)
+- [ ] 10-3 Swagger (springdoc 3.x)
+- [ ] 10-4 CORS (👀 + `addCorsMappings`)
+- [ ] 10-5 RestClient (Bing proxy) + 👀 HTTP Interface
+- [ ] 셀프 체크 (교안 18·24·35장)
+
+### 📌 다음 세션 시작점
+**(2026-11-29) M10 진행: 10-1·10-2 완료, 10-3 Swagger는 개념 설명(교안 19·20장)과 명세까지 전달함 → 다음: 교육생이 10-3 작성**
+
+다음 세션 시작할 때:
+1. 10-3 명세를 짧게 다시 보여 주고 교육생이 작성하게 한다.
+   - ① `pom.xml`: `<properties>`에 `springdoc-openapi-starter-webmvc-ui-version` = `3.0.3`. 의존성은 `org.springdoc:springdoc-openapi-starter-webmvc-ui`, version은 `${...}`로 참조
+   - ② `config/SwaggerConfig`(`@Configuration`): `@OpenAPIDefinition(info=@Info(title="맛집 노트 API 명세서", version="v1", description 자유))`, 빈 메서드 `reviewApi()` → `GroupedOpenApi.builder().group("리뷰 API").pathsToMatch("/api/v1/reviews/**").build()`
+   - ③ 서버 완전 재시작 → `/swagger-ui/index.html` → API 5개 확인 → `GET /api/v1/reviews` Try it out → Execute
+   - 교육생이 보고할 것: 제목, API 개수, Execute 결과 상태 코드
+2. 리뷰한 뒤 👀 `@Tag`·`@Operation`·`@Schema`(교안 21~23장)를 설명하고, 교안 24장 확인 Q를 낸다.
+3. 그다음 10-4 CORS → 10-5 RestClient → 셀프 체크 → Notion 업로드 순서로 간다.
+- 짚을 사소한 것(선택): `ReviewRestController.delete`의 반환 타입이 `ResponseEntity<Review>`인데 명세는 `<Void>`였음, delete의 `loginUser	==` 사이 탭 문자
+- 커밋: M10 변경(10-1·10-2)은 2026-11-29 세션 끝에 로컬 커밋함(푸시는 안 함)
+- 검증: 명령줄에 JDK가 없어 `mvnw`가 안 돌아감 → 테스트는 교육생의 STS JUnit 결과를 기준으로

@@ -3,15 +3,24 @@ package com.study.matzip;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +54,7 @@ public class ReviewRestControllerTest {
 		Review review = Review.builder().rno(1).mno(1).title("국밥집").content("맛있어요").rating(5).build();
 		when(reviewService.selectDetail(1)).thenReturn(review); // 값을 반환하는 메서드 → when().thenReturn()
 
-		mockMvc.perform(get("/api/review/1"))
+		mockMvc.perform(get("/api/v1/reviews/1"))
 				.andDo(print())
 				.andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.APPLICATION_JSON)) // HTML이 아니라 JSON
@@ -61,7 +70,7 @@ public class ReviewRestControllerTest {
 		when(reviewService.selectDetail(999))
 				.thenThrow(new RecordNotFoundException("찾을 수 없는 리뷰 입니다."));
 
-		mockMvc.perform(get("/api/review/999"))
+		mockMvc.perform(get("/api/v1/reviews/999"))
 				.andDo(print())
 				.andExpect(status().isNotFound())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)) // ProblemDetail의 Content-Type
@@ -78,7 +87,7 @@ public class ReviewRestControllerTest {
 				{"mno": 99, "title": "새 맛집", "content": "또 갈 거예요", "rating": 4}
 				""";
 
-		mockMvc.perform(post("/api/review")
+		mockMvc.perform(post("/api/v1/reviews")
 						.contentType(MediaType.APPLICATION_JSON) // Content-Type과 @RequestBody는 짝
 						.content(json)
 						.sessionAttr("loginUser", loginUser))
@@ -91,7 +100,7 @@ public class ReviewRestControllerTest {
 	// ④ 로그인 없이 작성 → 401, Service는 불리지 않아야 한다
 	@Test
 	void write_notLoggedIn_unauthorized() throws Exception {
-		mockMvc.perform(post("/api/review")
+		mockMvc.perform(post("/api/v1/reviews")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"title\": \"제목\", \"content\": \"내용\", \"rating\": 5}"))
 				.andExpect(status().isUnauthorized());
@@ -111,7 +120,7 @@ public class ReviewRestControllerTest {
 		when(reviewService.selectDetail(1))
 				.thenThrow(new RuntimeException("SQLSyntaxErrorException: Table 'matzip.review' doesn't exist"));
 
-		mockMvc.perform(get("/api/review/1"))
+		mockMvc.perform(get("/api/v1/reviews/1"))
 				.andDo(print())
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -123,7 +132,7 @@ public class ReviewRestControllerTest {
 	//    힌트: "모든 예외 → 500" 핸들러만 있으면 이 테스트는 몇 번을 받을까?
 	@Test
 	void write_formContentType_415() throws Exception {
-		mockMvc.perform(post("/api/review")
+		mockMvc.perform(post("/api/v1/reviews")
 						.contentType(MediaType.APPLICATION_FORM_URLENCODED)
 						.param("title", "제목")
 						.param("content", "내용")
@@ -145,13 +154,91 @@ public class ReviewRestControllerTest {
 		when(reviewService.selectDetail(1))
 				.thenThrow(new ForbiddenException("작성자가 아니어서 접근 할 수 없습니다."));
 
-		// When: GET /api/review/1
-		mockMvc.perform(get("/api/review/1"))
+		// When: GET /api/v1/reviews/1
+		mockMvc.perform(get("/api/v1/reviews/1"))
 				.andDo(print())
 				// Then: RestExceptionHandler.handleForbiddenException → 403 ProblemDetail(JSON)
 				.andExpect(status().isForbidden())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
 				.andExpect(jsonPath("$.status").value(403))
 				.andExpect(jsonPath("$.detail").value("작성자가 아니어서 접근 할 수 없습니다."));
+	}
+
+	// ======================================================================
+	// M10 10-1 CRUD 테스트 (교육생 요청으로 튜터 작성, 2026-11-29)
+	// ======================================================================
+
+	// ⑧ 목록·검색: 쿼리스트링 → @ModelAttribute ReviewSearch → 200 + JSON 배열
+	@Test
+	void list_ok() throws Exception {
+		Review r1 = Review.builder().rno(1).title("국밥집").rating(5).build();
+		Review r2 = Review.builder().rno(2).title("순대국밥").rating(4).build();
+		when(reviewService.searchReview(any())).thenReturn(List.of(r1, r2));
+
+		mockMvc.perform(get("/api/v1/reviews").param("keyword", "국밥")) // GET → body 없이 쿼리스트링
+				.andDo(print())
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2))          // 배열의 길이
+				.andExpect(jsonPath("$[0].title").value("국밥집"));   // 첫 번째 요소
+
+		// 쿼리스트링 keyword=국밥이 ReviewSearch.keyword에 채워져서 Service로 갔는지
+		verify(reviewService).searchReview(argThat(search -> "국밥".equals(search.getKeyword())));
+	}
+
+	// ⑨ 수정: PUT /{rno} + JSON + 세션 → 200 + DB에서 다시 꺼낸 리뷰
+	@Test
+	void update_ok() throws Exception {
+		Member loginUser = Member.builder().mno(2).email("user@matzip.com").name("작성자").build();
+		Review updated = Review.builder().rno(1).mno(2).title("수정된 제목").content("수정된 내용").rating(3).build();
+		when(reviewService.selectDetail(1)).thenReturn(updated); // 수정 후 다시 조회할 때 돌려줄 값
+		// body에 rno=99를 넣어도 URL의 1이 기준이어야 한다
+		String json = """
+				{"rno": 99, "title": "수정된 제목", "content": "수정된 내용", "rating": 3}
+				""";
+
+		mockMvc.perform(put("/api/v1/reviews/1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(json)
+						.sessionAttr("loginUser", loginUser))
+				.andDo(print())
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.title").value("수정된 제목"))
+				.andExpect(jsonPath("$.mno").value(2));
+
+		// 첫 인자 = 세션의 mno(2), 리뷰 번호 = URL의 1, 사진 = null
+		// (updateReview(rno, ...) 버그였다면 첫 인자가 1이라 여기서 빨간 불)
+		verify(reviewService).updateReview(eq(2), argThat(review -> review.getRno() == 1), isNull());
+	}
+
+	// ⑩ 남의 리뷰 수정: Service가 ForbiddenException → RestExceptionHandler가 403 ProblemDetail
+	@Test
+	void update_forbidden_403() throws Exception {
+		Member loginUser = Member.builder().mno(2).email("user@matzip.com").name("작성자").build();
+		// updateReview는 void → when(...) 안에 넣을 수 없다 → doThrow().when(가짜).메서드() 순서
+		// 매처를 쓰면 인자 전부를 매처로 (anyInt, any, any)
+		doThrow(new ForbiddenException("작성자가 아니어서 접근 할 수 없습니다."))
+				.when(reviewService).updateReview(anyInt(), any(), any());
+
+		mockMvc.perform(put("/api/v1/reviews/1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"title\": \"남의 글\", \"content\": \"고쳐 보기\", \"rating\": 1}")
+						.sessionAttr("loginUser", loginUser))
+				.andDo(print())
+				.andExpect(status().isForbidden())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.status").value(403));
+	}
+
+	// ⑪ 삭제: DELETE /{rno} + 세션 → 204 No Content (본문 없음)
+	@Test
+	void delete_noContent() throws Exception {
+		Member loginUser = Member.builder().mno(2).email("user@matzip.com").name("작성자").build();
+
+		mockMvc.perform(delete("/api/v1/reviews/1").sessionAttr("loginUser", loginUser))
+				.andDo(print())
+				.andExpect(status().isNoContent());
+
+		// deleteReview는 (rno, mno) 순서 — updateReview와 반대
+		verify(reviewService).deleteReview(1, 2);
 	}
 }
