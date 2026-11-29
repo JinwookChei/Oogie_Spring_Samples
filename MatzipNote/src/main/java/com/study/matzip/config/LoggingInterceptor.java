@@ -2,8 +2,8 @@ package com.study.matzip.config;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import org.springframework.web.servlet.ModelAndView;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,15 +17,16 @@ public class LoggingInterceptor implements HandlerInterceptor {
 			throws Exception {
 		// 1. 어떤 요청이 들어왔는지 (9-4에서 로그를 요청별로 구분하는 기준)
 		log.debug("요청 시작: {} {}", request.getMethod(), request.getRequestURI());
+
+		// 9-2. Controller 메서드로 가는 요청일 때만 HandlerMethod가 온다
+		//      (정적 리소스면 ResourceHttpRequestHandler → 확인 없이 형변환하면 ClassCastException)
+		//      postHandle은 예외 시 건너뛰므로, 항상 지나가는 preHandle에서 찍는다
+		if (handler instanceof HandlerMethod hm) {
+			log.debug("처리 대상: {}#{}", hm.getBeanType().getSimpleName(), hm.getMethod().getName());
+		}
+
 		request.setAttribute("startTime", System.currentTimeMillis());
 		return true;
-	}
-
-	@Override
-	public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
-			@Nullable ModelAndView modelAndView) throws Exception {
-		// TODO Auto-generated method stub
-		HandlerInterceptor.super.postHandle(request, response, handler, modelAndView);
 	}
 
 	@Override

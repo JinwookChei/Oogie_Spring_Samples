@@ -1188,7 +1188,7 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 
 ---
 
-## M9. Interceptor 심화 — 🔄 진행 중 (2026-11-27 시작)
+## M9. Interceptor 심화 — ✅ 완료 (2026-11-29 · 11-27 시작) · [Notion](https://app.notion.com/p/4276412b0acd8154af78d96f9e4f633e)
 
 > 교안: Notion [Interceptor] 2~4·6·7·9장 · 샘플: FW_09 (`LoggingInterceptor`, `MvcConfigurer`, TODO 06·08)
 
@@ -1200,6 +1200,8 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - **세 메서드의 시점**: `preHandle`(Controller 전, false면 중단) → Controller → `postHandle`(Controller가 **정상으로** 끝난 뒤, View 렌더링 전) → View 렌더링 → `afterCompletion`(모두 끝난 뒤, **예외가 나도** 호출, `ex`로 전달)
 - **여러 개일 때**: pre는 등록 순, post·after는 역순 (양파 껍질 / 스택 LIFO). DispatcherServlet이 목록을 들고 앞에서부터·뒤에서부터 부른다
 - **싱글톤 + 필드 = 위험**: Interceptor 빈은 객체 하나를 모든 요청(스레드)이 함께 씀 → 필드에 요청별 값을 두면 동시 요청이 덮어씀. 요청마다 새로 생기는 `request`에 `setAttribute`로 저장
+- **(2026-11-29) `Object handler`의 정체**: "이 요청을 처리할 대상". Controller 메서드면 `HandlerMethod`(`getBeanType()`·`getMethod()`로 클래스·메서드 정보), 정적 리소스면 `ResourceHttpRequestHandler`, `addViewControllers`로 등록한 경로면 또 다른 타입(9-5) → 타입이 여러 개라 `Object`. **`instanceof`로 먼저 확인**하고 형변환해야 함
+- **handler 로그 자리는 preHandle**: postHandle은 예외 시 건너뛰고, afterCompletion은 이미 끝난 뒤. preHandle은 handler가 정해진 직후·Controller 실행 전이라 항상 지나감
 
 ### 🙋 내 답변과 피드백
 - **(2026-11-27) M9 개념 확인 1~4**
@@ -1217,23 +1219,82 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
   - (2026-11-27) 확인 문제 "LoginCheck가 앞이고 false면 Logging 로그는?" → "안 찍힌다" ⭕ 시작·끝 **둘 다** 안 찍힘: Logging의 preHandle까지 가지 않음 + afterCompletion은 **preHandle이 true였던 Interceptor만** 역순 호출 → 막힌 요청은 기록에 없음. 9-4에서 실제 확인
   - → (2026-11-27) 🔧 1·2·3 **교육생 요청으로 튜터 작성**: preHandle debug "요청 시작: 메서드 URI", 처리 시간 `error` → `debug`(메서드·URI 포함), `ex != null`이면 `log.error(..., ex)`. 컴파일 OK. 💅 `postHandle` 정리는 교육생 몫으로 남김
 
+- **(2026-11-29) 9-2 개념 질문** (교육생이 `postHandle`에 `if(handler instanceof)`를 쓰다 멈춘 상태, 미완성이라 컴파일 안 됨)
+  - Q1 "정적 리소스면 handler 타입은? 확인 없이 형변환하면?" → "모르겠어" → 튜터 설명: `ResourceHttpRequestHandler`. 바로 `(HandlerMethod)`로 형변환하면 `ClassCastException` → 이미지·CSS 요청마다 500 (📚 참고)
+  - Q2 "Controller 예외 시 postHandle은?" → "실행 안 됨" ⭕. 이어서 "그럼 어디에?" → 튜터 설명: **preHandle**. Controller 실행 전에 이미 handler가 정해져 있고, 예외와 상관없이 항상 지나가는 자리
+  - → (2026-11-29) 9-2 명세 2·3 **교육생 요청으로 튜터 작성**: preHandle에 `if (handler instanceof HandlerMethod hm)` + `debug("처리 대상: {}#{}", getBeanType().getSimpleName(), getMethod().getName())`. 명세 1(`postHandle` 미완성 줄·메서드 삭제)은 교육생 몫. 이 줄이 남아 있어 아직 컴파일 안 됨
+  - (2026-11-29) 교육생: `postHandle` 메서드 통째로 삭제 → 컴파일 OK 👍. 💅 남은 정리: ① `HandlerMethod` import가 2줄 중복(같은 타입이라 컴파일은 되지만 불필요) ② 메서드 삭제 후 안 쓰는 `ModelAndView` import → `Ctrl+Shift+O`(Organize Imports)로 한 번에 정리
+
+- **(2026-11-29) 9-3 `WebConfig` 등록 1차 리뷰** (컴파일 OK)
+  - 질문 "경로 처리 어떻게?" → 튜터 설명: `*` = 한 칸, `**` = 모든 깊이, `/**` = 전체. `addPathPatterns` → `excludePathPatterns` → `.order()` 체이닝
+  - 👍 `final` 필드 + `@RequiredArgsConstructor` 주입, `/**` 전체 + `/upload/**` 제외(`addResourceHandler`와 같은 문자열), `.order()`를 **양쪽 다** 명시, 필드 이름을 `loginCheckerInterceptor`로 역할이 드러나게 바꿈
+  - 🔧 **순서가 반대**: LoginCheck `order(0)`, Logging `order(1)` → 작을수록 먼저라 LoginCheck가 앞. 비로그인 요청은 LoginCheck가 false로 막아서 Logging의 preHandle·afterCompletion 둘 다 안 불림 → **막힌 요청이 로그에 안 남음**(명세: Logging 먼저). 숫자 두 개를 맞바꾸면 됨
+  - 💅 `LoggingInterceptor` import 정리(중복 `HandlerMethod`, 안 쓰는 `ModelAndView`) 아직 안 됨
+  - (2026-11-29) 2차: Logging `order(0)` / LoginCheck `order(1)` ⭕ 9-3 완료. import 정리는 "했다"고 했지만 디스크 파일은 그대로 → STS에서 **저장(`Ctrl+S`) 안 한 상태**로 추정 (편집기 탭 이름 앞 `*` = 저장 안 됨)
+  - (2026-11-29) 원인: `Ctrl+Shift+O`·`Ctrl+S`를 **다른 탭(`WebConfig`)에서** 누름 → Organize Imports는 지금 편집기 파일 하나만 정리. `LoggingInterceptor` 탭에서 다시 해서 정리 완료 ⭕ (중복 `HandlerMethod`·`ModelAndView` 삭제, `Nullable`은 `ex`에 쓰므로 남음)
+
+- **(2026-11-29) 9-4 실행 전 예측** (비로그인 `/review/write`, Logging order 0 · LoginCheck order 1)
+  - 교육생 예측: 1번째 요청 "요청 시작만 찍히고 처리 대상·요청 끝은 안 찍힘", 2번째 요청(리다이렉트) "요청 시작 찍힘"
+  - 튜터 힌트(정답은 실행 후 확인): ① "처리 대상"은 LoginCheck보다 **앞**인 Logging의 preHandle 안에 있음 ② afterCompletion 조건 = "**자기** preHandle이 true였나" (막은 건 LoginCheck)
+- **(2026-11-29) 9-4 실제 로그** → 예측: 1번째 요청 ❌ (처리 대상·요청 끝 **둘 다 찍힘**), 2번째 요청 ⭕
+  ```
+  [exec-2] Logging  요청 시작: GET /review/write
+  [exec-2] Logging  처리 대상: ReviewController#reviewForm
+  [exec-2] LoginChk 로그인정보가 존재하지 않습니다 - /review/write   ← false
+  [exec-2] Logging  요청 끝: GET /review/write - 1ms
+  [exec-3] Logging  요청 시작: GET /member/login
+  [exec-3] Logging  처리 대상: MemberController#loginForm
+  [exec-3] Logging  요청 끝: GET /member/login - 191ms
+  ```
+  - ① handler는 **Interceptor 체인 전에** 이미 정해짐 → Controller가 실행되지 않아도 "처리 대상"은 찍힘 (`reviewForm`은 결국 실행 안 됨)
+  - ② LoginCheck가 false여도 Logging은 이미 true를 반환 → Logging의 afterCompletion은 불림. LoginCheck 자신의 afterCompletion은 안 불림
+  - ③ 2번째 요청은 `/member/login` → LoginCheck 경로가 아니라 Logging만 동작
+  - ④ 스레드 이름 `exec-2` → `exec-3`: 요청마다 다른 스레드가 **같은 Interceptor 객체**를 씀 → 필드 대신 request 속성에 저장한 이유를 실제로 확인
+  - ⑤ 1ms vs 191ms: 막힌 요청은 화면을 안 그림, 로그인 페이지는 JSP 렌더링(첫 요청이면 JSP 컴파일까지) 포함
+  - 이번 로그엔 `/favicon.ico`·`/error`가 없음(브라우저 캐시 등) → `instanceof` Q는 아직 미답
+  - (2026-11-29) Q "`/upload/**`를 빼도 `instanceof` 확인이 필요한가?" → "필요하다. 정적 리소스가 아니어도 HandlerMethod가 아닐 수 있다" ⭕ 보충: Boot 기본 정적 리소스 매핑(`/**` → `static/`)이 `/favicon.ico`·없는 `/abc.png`를 `ResourceHttpRequestHandler`로 받음, `addViewControllers` 경로는 `ParameterizableViewController`(9-5). exclude 목록은 언제든 빠질 수 있으니 **방어 코드는 남긴다**
+- **(2026-11-29) 👀 9-5 `addViewControllers` 판단 질문**
+  - Q1 "바꾸면 잃는 것은?" → "모르겠어" → 튜터 설명: `MainController.home()`의 `log.debug("... 실행")` 한 줄 (PLAN에 적힌 "로그 줄도 사라짐"). 그 외 나중에 Model·Service가 필요해지면 다시 Controller로 돌아와야 함
+  - Q2 "바꾼 뒤 `/`에서 '처리 대상'이 찍힐까?" → "안 찍힌다. 메서드로 가는 호출이 아니라서" ⭕ handler = `ParameterizableViewController` → `instanceof HandlerMethod` 거짓. "요청 시작·요청 끝"은 찍힘 → Q1의 잃는 로그를 LoggingInterceptor가 대신 남김
+
+- **(2026-11-29) 👀 9-5 결정: 바꾼다** → 교육생이 `WebConfig.addViewControllers()`에 `addViewController("/").setViewName("index")` 추가, `MainController.java` 삭제 👍 (import `ViewControllerRegistry` 정상, 컴파일 OK, 테스트 전부 통과 · 1 skipped는 기존). 메인에 데이터가 붙으면 Controller로 되돌린다
+
+- **(2026-11-29) 셀프 체크 (교안 Interceptor 9장 Q1~Q5)** — 4/5 (Q1 △, Q4 ❌)
+  - Q1 "H-I 1 pre, H-I 2 pre" △ → **H-I 1 afterCompletion**이 빠짐. preHandle이 true였던 H-I 1만 역순으로 after 호출 (9-4 로그의 "요청 끝"과 같은 장면)
+  - Q2 "적용된다" ⭕ 이유: `*`는 한 칸 안에서만 → `/check/*Help`는 `/check/someHelp`만 제외. `/check/a/someHelp`는 두 칸이라 제외 안 됨, `/check/**`에만 걸림
+  - Q3 "다른 스레드 요청이 필드의 start를 덮어씀" ⭕ (9-4 로그의 `exec-2`/`exec-3`)
+  - Q4 "exception?" ❌ → **null**. Advice가 처리하면 "정상 처리"로 봄. `ex`가 채워지는 건 아무도 처리 못 했을 때만 (11-27 개념 확인 4번에선 맞혔음 → 헷갈리기 쉬운 지점)
+  - Q5 ① Filter ② Interceptor ③ AOP ⭕
+
 ### 🛠️ 트러블슈팅
 
 ### ❓ 내가 한 질문
 - **(2026-11-27) LoginCheck와 Logging 중 뭐가 앞인지 어디서 정하나?** → `WebConfig.addInterceptors()` 한 곳. ① 기본: `registry.addInterceptor(...)`를 **호출한 순서** ② 직접: `.order(n)`(작을수록 먼저, 안 쓰면 0 → 등록 순). Interceptor 클래스에 `@Order`를 붙이는 방식이 아님. 지금은 `LoggingInterceptor`가 아직 미등록이라 LoginCheck만 동작 → 9-3에서 정한다
+- **(2026-11-29) afterCompletion은 예외가 나도 실행되나?** → ⭕ 실행된다. 단, 조건은 "예외 여부"가 아니라 **그 Interceptor의 preHandle이 true였는가**. ① Controller 예외 + Advice 처리 → 호출, `ex` = null ② 아무도 처리 못 한 예외 → 호출, `ex` = 그 예외 (이후 `/error`로 다시 디스패치돼 Interceptor가 한 번 더 돌 수 있음 → 9-4에서 관찰) ③ 자기 preHandle이 false·예외 → 호출 안 됨. `postHandle`은 예외면 항상 건너뜀. 그래서 "시작 시간 꺼내기·리소스 정리"는 postHandle이 아니라 afterCompletion 자리
+
+- **(2026-11-29) 현업에서 `addViewControllers`는 어떻게 쓰이나?** → ① 로직 없는 화면(로그인 폼·도움말·약관·에러 안내) ② `addRedirectViewController`(옛 URL → 새 URL), `addStatusController`(상태 코드만 응답) ③ 단, 화면을 React 등 프론트가 그리고 서버는 REST API만 하는 구조가 많아 쓰임이 줄었음 ④ 팀에 따라 "URL은 전부 Controller에서 찾게" 하려고 일부러 안 쓰기도 함 → 정답은 없고 **팀 규칙 + 앞으로 로직이 붙을지**로 판단
 
 ### ⏭️ 남은 일
 - [x] 개념 확인 1~4 (2026-11-27)
-- [ ] 9-1 `LoggingInterceptor` (시작 시간 → request 속성, `afterCompletion`에서 처리 시간 + `ex`) — 본문 완료, 💅 `postHandle` 빈 틀 지우기만 남음
-- [ ] 9-2 `handler`가 `HandlerMethod`일 때만 "Controller#메서드" 로그
-- [ ] 9-3 `WebConfig` 등록 (전체 + 정적 리소스 제외, `.order()`)
-- [ ] 9-4 순서 실험 (비로그인 `/review/write`)
-- [ ] 👀 9-5 `addViewControllers`로 `MainController` 대체 판단
-- [ ] 셀프 체크 (교안 9장 Q1~Q5)
+- [x] 9-1 `LoggingInterceptor` (시작 시간 → request 속성, `afterCompletion`에서 처리 시간 + `ex`) (2026-11-29 postHandle 삭제로 마무리)
+- [x] 9-2 `handler`가 `HandlerMethod`일 때만 "Controller#메서드" 로그 (2026-11-29, import 정리까지 완료)
+- [x] 9-3 `WebConfig` 등록 (전체 + 정적 리소스 제외, `.order()`) (2026-11-29, Logging 0 · LoginCheck 1)
+- [x] 9-4 순서 실험 (비로그인 `/review/write`) (2026-11-29)
+- [x] 👀 9-5 `addViewControllers`로 `MainController` 대체 판단 (2026-11-29, 대체함)
+- [x] 셀프 체크 (교안 9장 Q1~Q5) (2026-11-29, 4/5)
 
 ### 📌 다음 세션 시작점
 ~~(2026-11-27) M9 시작: 개념 확인 → 9-1 명세 제시 단계~~
-**(2026-11-27 세션 종료) 다음: 9-1 마무리 → 9-2**
+~~(2026-11-27 세션 종료) 다음: 9-1 마무리 → 9-2~~ → (2026-11-29) 9-1~9-5·셀프 체크 완료
+
+**M9 완료 ✅ (2026-11-29) → 다음: M10 REST API 심화** (`PLAN.md` M10)
+1. 교안 REST API 6·11·14·17·19~35장 다시 읽고, FW_10 샘플(`MemberRestController`, `RestExceptionHandler`, `SwaggerConfig`) 관례 확인
+2. 개념 확인부터 (M7에서 만든 `ReviewRestController` 상세·작성 복습 → CRUD 전체로 넓히기 10-1)
+3. (선택) `/error` 재디스패치 때 `LoggingInterceptor`가 한 번 더 도는지 관찰 — M9에서 못 본 것
+
+<details><summary>지난 📌 (M9 진행 중)</summary>
+
 1. 교육생: `LoggingInterceptor`의 💅 `postHandle` 빈 틀(`TODO Auto-generated` + super 호출) 지우기 → 컴파일 확인 → 9-1 체크
 2. 9-2 명세 제시: `handler`가 `HandlerMethod`일 때만 "Controller#메서드" 로그 (교안 Interceptor 해당 장 다시 읽고, FW_09 `LoggingInterceptor` 관례 확인). 개념 Q: "정적 리소스 요청이면 handler는 무슨 타입일까?"
 3. 이어서 9-3 `WebConfig.addInterceptors()` 등록 + 순서(`.order()` 또는 호출 순서) — 앞서 한 질문(❓) 이어서
+</details>

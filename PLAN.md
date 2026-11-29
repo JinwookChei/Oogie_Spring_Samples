@@ -213,16 +213,16 @@ M5·M7에서 튜터가 대부분 써 준 예외 처리를 **비워 놓고 다시
 
 ---
 
-### M9. Interceptor 심화 🔍 · 약 1~1.5시간
+### M9. Interceptor 심화 🔍 · 약 1~1.5시간 — ✅ 완료 (2026-11-29)
 교안: Interceptor (Notion) 2~4·6·7장 · 샘플: **FW_09** (`LoggingInterceptor`, `MvcConfigurer`, TODO 06·08)
 
 M6에서 👀로 넘긴 `postHandle`·`afterCompletion`과 여러 Interceptor 순서를 **직접 만들어서 콘솔로 확인**한다.
 
-- [ ] 🔍 9-1 `LoggingInterceptor` (교안 TODO 06): `preHandle`에서 요청 URI·메서드 로그 + 시작 시간을 **request 속성**에 저장(필드 X, 싱글톤) → `afterCompletion`에서 처리 시간(ms) + `ex`가 있으면 에러 로그
-- [ ] 🔍 9-2 `handler` 활용: `instanceof HandlerMethod`로 확인한 뒤 "Controller 이름#메서드 이름" 로그 (정적 리소스면 `ResourceHttpRequestHandler`가 온다 → 확인 없이 형변환하면 `ClassCastException`)
-- [ ] 🔍 9-3 `WebConfig` 등록: `LoggingInterceptor`는 전체 요청 + `excludePathPatterns`로 정적 리소스(`/upload/**` 등) 제외. `LoginCheckInterceptor`와의 순서를 `.order()`로 정함
-- [ ] 🔍 9-4 순서 실험: 비로그인으로 `/review/write` → 콘솔에서 `preHandle` 순서, `afterCompletion` **역순**, false 이후 누구의 `afterCompletion`이 불리는지 관찰 (교안 셀프 체크 Q1을 실제로 확인)
-- [ ] 👀 9-5 `addViewControllers` (교안 TODO 08): `MainController.home()`은 View 이름만 반환 → `addViewControllers` 한 줄로 대체할 수 있는지 판단해 보기 (대체하면 `MainController` 삭제. 로그 줄도 사라짐)
+- [x] 🔍 9-1 `LoggingInterceptor` (교안 TODO 06): `preHandle`에서 요청 URI·메서드 로그 + 시작 시간을 **request 속성**에 저장(필드 X, 싱글톤) → `afterCompletion`에서 처리 시간(ms) + `ex`가 있으면 에러 로그
+- [x] 🔍 9-2 `handler` 활용: `instanceof HandlerMethod`로 확인한 뒤 "Controller 이름#메서드 이름" 로그 (정적 리소스면 `ResourceHttpRequestHandler`가 온다 → 확인 없이 형변환하면 `ClassCastException`)
+- [x] 🔍 9-3 `WebConfig` 등록: `LoggingInterceptor`는 전체 요청 + `excludePathPatterns`로 정적 리소스(`/upload/**` 등) 제외. `LoginCheckInterceptor`와의 순서를 `.order()`로 정함
+- [x] 🔍 9-4 순서 실험: 비로그인으로 `/review/write` → 콘솔에서 `preHandle` 순서, `afterCompletion` **역순**, false 이후 누구의 `afterCompletion`이 불리는지 관찰 (교안 셀프 체크 Q1을 실제로 확인)
+- [x] 👀 9-5 `addViewControllers` (교안 TODO 08): `MainController.home()`은 View 이름만 반환 → `addViewControllers` 한 줄로 대체할 수 있는지 판단해 보기 (대체하면 `MainController` 삭제. 로그 줄도 사라짐)
 - 👀 (설명만) `postHandle`의 `ModelAndView`(REST면 null), Filter로 할 일 vs Interceptor로 할 일, preflight(OPTIONS) 통과 (M10 CORS와 연결)
 
 **셀프 체크**: 교안 9장 Q1~Q5 (특히 Q3 "시작 시간을 필드에 저장하면?", Q4 "`@ControllerAdvice`가 처리한 예외의 `ex`는?")
@@ -421,3 +421,4 @@ Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configur
 | 2026-11-27 | M8 8-2~8-7 (셀프 체크 7/14) | 8-2 curl 실험(devtools가 message·trace 노출) 후 줄 삭제. 8-3 MVC Advice 403·500, `@ResponseStatus` 빼기 → 200 확인. 8-4 `RecordNotFoundException` + 404. 8-5 catch 정리(InvalidImage만 남김). 8-6 REST Advice 404·403·415·500 (Exception 핸들러가 415를 500으로 삼키는 것 재현 → `HttpMediaTypeNotSupportedException` 핸들러). 테스트 34개 통과. 흐름 시각화 `guides/M8_예외처리_흐름.html`. 일부 코드는 교육생 요청으로 튜터 작성. **다음: 셀프 체크 8~14 → M8 Notion 업로드 → M9** |
 | 2026-11-27 | **M8 완료** | 셀프 체크 8~14는 교육생 요청으로 튜터 정리(Accept 헤더, catch 삭제, 화면/API Advice 분리, `basePackageClasses` = 패키지 전체, RuntimeException 상속 이유, 고칠 수 있는 오류는 Controller catch, 415→500을 그림 ②로). 질문: BasicErrorController 자동 설정. Notion 업로드. ⏸️ `/review/abc` 400→500은 알려진 한계로 남김. **다음: M9 Interceptor 심화** |
 | 2026-11-27 | M9 시작 | 개념 확인 1~4(세 메서드 시점, 여러 개 순서 = 양파 껍질, 싱글톤 필드 위험 → request 속성, Advice 처리 시 `ex` null). 9-1 `LoggingInterceptor` 작성·1차 리뷰(🔧 3개는 교육생 요청으로 튜터 수정), 컴파일 OK·아직 미등록. 질문: Interceptor 순서 정하는 곳(`addInterceptors` 호출 순서·`.order()`). **다음: 9-1 `postHandle` 틀 정리 → 9-2** (`STUDY_LOG.md` M9 📌) |
+| 2026-11-29 | **M9 완료** | 9-1 `postHandle` 삭제로 마무리. 9-2 `instanceof HandlerMethod` → "Controller#메서드" 로그(preHandle, 본문은 교육생 요청으로 튜터 작성). 9-3 Logging `/**`·`/upload/**` 제외·`order(0)`, LoginCheck `order(1)`(처음엔 반대 → 수정). 9-4 비로그인 `/review/write` 로그로 "막혀도 Logging의 처리 대상·요청 끝은 찍힘" 확인. 9-5 `addViewControllers("/")`로 `MainController` 삭제, 테스트 통과. 셀프 체크 4/5(Q1 after 누락, Q4 null). 트러블슈팅: 다른 탭에서 Organize Imports. 질문: 현업의 `addViewControllers`. Notion 업로드. **다음: M10 REST API 심화** |

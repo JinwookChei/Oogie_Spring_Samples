@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
-	private final LoginCheckInterceptor loginChecker;
+	private final LoginCheckInterceptor loginCheckerInterceptor;
+	
+	private final LoggingInterceptor loggingInterceptor;
 	
 	// LocalImageStorage와 같은 키 → 저장하는 폴더 = 보여 주는 폴더
 	@Value("${app.upload.path}")
@@ -39,10 +42,21 @@ public class WebConfig implements WebMvcConfigurer {
 	
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
-		registry.addInterceptor(loginChecker).addPathPatterns(
+		registry.addInterceptor(loginCheckerInterceptor).addPathPatterns(
 				"/review/write", 
 				"/review/*/edit", 
 				"/review/*/delete"
-				);
+				).order(1);
+		
+		registry.addInterceptor(loggingInterceptor).addPathPatterns(
+				"/**"
+				).excludePathPatterns(
+				"/upload/**"
+				).order(0);
+	}
+	
+	@Override
+	public void addViewControllers(ViewControllerRegistry registry) {
+		registry.addViewController("/").setViewName("index");
 	}
 }
