@@ -1343,12 +1343,17 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 
 - **(2026-11-29) 10-2 URL 정리** — 교육생: `@RequestMapping("/api/v1/reviews")` ⭕ (클래스 한 줄로 API 5개 전부 바뀜). 테스트 URL 11곳 + 주석 1곳은 **교육생 요청으로 튜터 변경**. 👀 `configureApiVersioning()`(`usePathSegment(1, ...)`, `addSupportedVersions`, `setDefaultVersion`)은 설명만, 설정은 안 넣음(교안 "소개에 의의", Swagger 미지원, FW_10도 URL에 v1 직접). 확인 Q(v2를 만들면 v1 앱은?) → 답 없이 넘어감 → 튜터 설명: v1 주소·메서드를 **그대로 두면** 옛 앱은 계속 v1을 호출해 안 깨짐, 새 앱만 v2. 사용자가 다 옮기면 v1을 공지 후 종료. JUnit 재실행 **11개 통과** ✅ **10-2 완료**
 
+- **(2026-11-30) 10-3-① pom** — `<dependency>`(springdoc-openapi-starter-webmvc-ui, version `${springdoc-openapi-starter-webmvc-ui-version}`)는 **교육생 요청으로 튜터 추가**. `<properties>`의 버전 키(3.0.3)도 **교육생 요청으로 튜터 추가** → 10-3-① 완료. 다음: `SwaggerConfig` 작성
+
 ### 🛠️ 트러블슈팅
 - **(2026-11-29) 튜터 쪽 검증 도구 문제**: 이 세션 후반에 Claude가 PowerShell로 돌린 `mvnw` 결과(compile EXIT=0, surefire 리포트)가 **실제로 새로 실행된 결과가 아니었음**(리포트가 옛것: `ReviewRestControllerTest` 4개로 나옴, 실제 7개). → 9-5 "테스트 전부 통과", M9 마지막 compile OK는 **검증 안 된 것**으로 정정. 앞으로 테스트는 교육생이 STS `Run As > JUnit Test`로 돌린 결과를 기준으로. 원인: 이 PC의 명령줄엔 **JDK가 없음**(`java -version` 출력 없음, `C:\Program Files\Java` 없음) → `mvnw`가 아무것도 못 하고 끝남. STS는 자체 JRE로 빌드하므로 STS의 자동 빌드(`.class` 갱신 시각)와 JUnit 창이 유일한 실행 근거
+- **(2026-11-30) Swagger에서 `GET /api/v1/reviews` → 500**: 응답은 `application/problem+json` + `"detail":"Internal Server Error"`(M8 8-6-5 핸들러가 내부 정보 숨김 ⭕). Swagger 화면의 **Server response**(실제 결과) vs **Responses**(명세서: 200·500 나열)를 헷갈림 → 실제는 500. STS Console의 `Caused by:` = `Access denied for user 'ssafy'@'localhost' to database 'matzip'` → **Swagger 문제가 아니라 DB 권한 문제**. `application.properties` 계정이 `root/1234` → `ssafy/ssafy`로 바뀌었는데 MySQL의 `ssafy` 계정엔 `matzip` 권한이 없음. 교훈: 응답이 숨기면 **로그의 Caused by**가 진짜 원인 / "방금 바꾼 것"부터 의심
 
 ### ❓ 내가 한 질문
 
 - **(2026-11-29) 수정 후 왜 `selectDetail(rno)`로 다시 꺼내나? 파라미터 `review`를 반환하면 안 되나?** → 파라미터 `review` = **클라이언트가 보낸 것**, 다시 조회 = **DB에 실제로 저장된 것**. ① body에 없는 필드는 비어 있음: `{title, content, rating}`만 보내면 `mno` 0, `createdAt` null ② UPDATE SQL이 바꾸는 건 `title·content·rating·image_name` 4개뿐 → body에 `"createdAt":"2000-01-01"`·`"mno":99`를 넣어 보내면 응답엔 그대로 나오지만 DB는 안 바뀜 = **응답이 거짓말** ③ 대가는 SELECT 1번 더. 실무에선 다시 조회(정확) / 204만(본문 없음) / body 그대로(간단, 위험 감수) 중 팀이 고름 → 맛집 노트는 다시 조회
+
+- **(2026-11-30) `SwaggerConfig` 없이도 Swagger가 뜨는 이유는?** → **Boot 자동 구성(Auto-Configuration)**. starter jar 안의 `META-INF/spring/...AutoConfiguration.imports`에 springdoc 설정 클래스가 등록돼 있어서, 의존성만 추가해도 Boot가 `/v3/api-docs`·`/swagger-ui` 빈을 알아서 만든다(DataSource·MyBatis가 properties만으로 되는 것과 같은 원리). 이때 문서는 **기본값**: 제목 "OpenAPI definition", 버전 "v0", 그룹 없이 **모든 Controller**를 스캔. `SwaggerConfig`는 "띄우는" 코드가 아니라 **기본값을 바꾸는** 코드(제목·버전 = `@OpenAPIDefinition`, 보여 줄 범위 = `GroupedOpenApi`). 자동 구성은 `@ConditionalOnMissingBean` 같은 조건으로 "내가 만든 빈이 있으면 내 것 우선"
 
 ### ⏭️ 남은 일
 - [x] 10-1 CRUD 완성: 목록·검색 GET / 수정 PUT / 삭제 DELETE 204 / 남의 글 403 테스트 / `ReviewRestControllerTest` 추가 (2026-11-29, 테스트 11개 통과)
@@ -1359,6 +1364,23 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - [ ] 셀프 체크 (교안 18·24·35장)
 
 ### 📌 다음 세션 시작점
+**(2026-11-30) M10 10-3 진행 중: ① pom 완료(교육생 요청으로 튜터 추가) · ② `SwaggerConfig` 교육생 작성(리뷰 전) · DB 500 트러블슈팅 해결 → 다음: `SwaggerConfig` 리뷰**
+
+다음 세션 시작할 때:
+1. **DB 확인**: `application.properties` 계정이 `root`/`1234`로 돌아가 있음(교육생이 (A) 선택한 것으로 보임). 서버 재시작 → Swagger `GET /api/v1/reviews` Execute → **Server response Code 200** 확인부터. 남은 확인 Q: "DB 권한 문제일 때 MVC `/review/list`도 에러가 날까?"(답: 난다 — 같은 Service·Mapper·DataSource를 씀, 차이는 HTML 에러 화면 vs ProblemDetail)
+2. **`config/SwaggerConfig` 리뷰** (2026-11-30 교육생 작성, 아직 리뷰 안 함)
+   - 👍 `@Configuration`, `@OpenAPIDefinition(info=@Info(title·version·description))`, builder 체인(`group`·`pathsToMatch`·`build`), import 정확
+   - 🔧 `reviewApi()`에 **`@Bean`이 없음** → 그냥 메서드라 스프링이 호출하지 않음 → 그룹이 안 생기고 기본 문서(모든 Controller)가 그대로 나옴. 교육생이 직접 원인 찾게: "제목은 바뀌었는데 MVC 주소가 아직 보인다 → 왜?" (M2 `@Configuration`+`@Bean` 복습)
+   - 💅 `public` 생략(동작엔 무관), description "자유 기입"은 실제 설명으로
+   - 이후 보고 받기: 제목, API 개수(5개), Execute Code
+3. 관찰 과제(2026-11-30 냄, 답 대기): 기본 Swagger(SwaggerConfig 없을 때)의 제목·버전, MVC 주소 섞임 여부 → `pathsToMatch` 필요성과 연결
+4. 👀 `@Tag`·`@Operation`·`@Schema`(교안 21~23장) 설명 → 교안 24장 확인 Q
+5. 그다음 10-4 CORS → 10-5 RestClient → 셀프 체크 → Notion 업로드
+- 짚을 사소한 것(선택): `ReviewRestController.delete` 반환 타입 `<Review>` → 명세 `<Void>`, `loginUser	==` 탭 문자
+- 검증: 명령줄에 JDK가 없어 `mvnw`가 안 돌아감 → STS 결과 기준. MySQL CLI 조회는 권한 분류기에 막힘(앱 계정 사용) → DB 상태도 교육생 화면 기준
+
+<details><summary>지난 📌 (2026-11-29)</summary>
+
 **(2026-11-29) M10 진행: 10-1·10-2 완료, 10-3 Swagger는 개념 설명(교안 19·20장)과 명세까지 전달함 → 다음: 교육생이 10-3 작성**
 
 다음 세션 시작할 때:
@@ -1372,3 +1394,5 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - 짚을 사소한 것(선택): `ReviewRestController.delete`의 반환 타입이 `ResponseEntity<Review>`인데 명세는 `<Void>`였음, delete의 `loginUser	==` 사이 탭 문자
 - 커밋: M10 변경(10-1·10-2)은 2026-11-29 세션 끝에 로컬 커밋함(푸시는 안 함)
 - 검증: 명령줄에 JDK가 없어 `mvnw`가 안 돌아감 → 테스트는 교육생의 STS JUnit 결과를 기준으로
+
+</details>
