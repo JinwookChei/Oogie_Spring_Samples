@@ -1301,12 +1301,17 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 
 ---
 
-## M10. REST API 심화 — 🔄 진행 중 (2026-11-29 시작)
+## M10. REST API 심화 — ✅ 완료 (2026-11-30 · 11-29 시작) · Notion: 학습 정리 스레드에서 업로드 예정
 
 > 교안: Notion [REST API] 4·5·6·11·14·17~35장 · 샘플: FW_10 (`MemberRestController`/`AuthRestController`, `RestExceptionHandler`, `SwaggerConfig`, `EtcRestController`, `BingClient`)
 
 ### ✅ 한 일
 - (2026-11-29) 시작: 교안 4·5·17장 설명 (URL 규칙, 메서드별 동작, PUT vs PATCH, TODO 04~07 표)
+- (2026-11-29) 10-1 CRUD 완성(목록·수정·삭제 + 테스트 11개 통과), 10-2 `/api/v1/reviews` + 👀 API Versioning
+- (2026-11-30) 10-3 Swagger: pom springdoc 3.0.3 → `SwaggerConfig`(`@OpenAPIDefinition`, `@Bean reviewApi()` 그룹) → `@Tag`·`@Operation`·`@Schema`(Review)
+- (2026-11-30) 10-4 CORS: Console fetch로 CORS 에러·preflight 재현 → `WebConfig.addCorsMappings`(`/api/v1/**`, GET·POST·PUT·DELETE, `http://localhost:8080`) → GET 배열·DELETE 401 확인
+- (2026-11-30) 10-5 `restcontroller/EtcRestController.bingImage()`(`GET /api/v1/etc/bingimage`, RestClient로 Bing proxy) + `SwaggerConfig.etcApi()` → Swagger Execute로 `images` 배열 확인. 👀 HTTP Interface 설명
+- (2026-11-30) 셀프 체크 5문항 (⭕1 △2 ❌2) + Q1 복습
 
 ### 📚 배운 개념
 - **URL = 자원(명사, 복수형), 행위 = HTTP 메서드**: `POST /review/1/delete`(MVC 방식) → `DELETE /reviews/1`(REST 방식). 목록 `/reviews` / 하나 `/reviews/{rno}`. 필터·정렬·페이지는 쿼리스트링
@@ -1314,6 +1319,10 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - **PUT vs PATCH**: PUT = 통째로 교체(안 보낸 필드는 규약상 null), PATCH = 보낸 필드만. 멱등: GET·PUT·DELETE ⭕, POST ❌
 
 - **(2026-11-29) Swagger (교안 19~20장)**: 코드(어노테이션)를 읽어 **API 명세서를 자동으로** 만들고, 화면에서 바로 호출(Execute)까지. OpenAPI = 표준 형식, Swagger = 도구(UI), SpringDoc = Spring 코드 → OpenAPI 문서 + Swagger UI 붙여 주는 라이브러리. `/v3/api-docs`(원본 JSON) → `/swagger-ui.html`(화면). **Boot 4 ↔ springdoc 3.x** 버전 짝 주의. `GroupedOpenApi` + `pathsToMatch`로 경로별 그룹, 어느 그룹에도 안 걸리면 문서에 안 나옴
+
+- **(2026-11-30) CORS (교안 25·26장)**: SOP = 브라우저 JS는 **같은 Origin(프로토콜+도메인+포트)** 응답만 읽음. `localhost` ≠ `127.0.0.1`, 8080 ≠ 5173. 이유: 로그인된 은행 API를 악성 사이트 JS가 읽어 가는 것 방지 → **브라우저만** 지킴(Talend·Swagger·서버 간 호출은 해당 없음). CORS = **받는 서버**가 `Access-Control-Allow-Origin` 헤더로 허락. JSON·PUT·DELETE는 preflight(OPTIONS) 먼저, 허락 없으면 실제 요청 안 감. 설정: `@CrossOrigin`(컨트롤러별) / `addCorsMappings`(전역, 보통 이것). `"*"`는 실습용, `allowCredentials(true)`면 `"*"` 불가. 로그인 Interceptor가 OPTIONS를 막으면 실패 → 우리 `LoginCheckInterceptor`는 MVC 주소만이라 해당 없음
+
+- **(2026-11-30) RestClient (교안 27~30장)**: proxy = 남의 서버(Bing)는 CORS를 못 바꿈 → 브라우저는 우리 서버(같은 Origin)만 부르고, 우리 서버가 **RestClient로 대신 호출**(서버→서버는 SOP 없음). API 키를 서버에만 두는 보너스. RestClient = 서버의 fetch: `create(uri)` → `.get()` → `.retrieve()` → `.body(타입)`. 4xx·5xx면 `retrieve()`가 예외(fetch와 반대). `UriComponentsBuilder.fromUriString().queryParam()...encode().toUriString()`(?·&·인코딩 자동). `Map<String,Object>`로 받을 땐 타입 소거 때문에 `new ParameterizedTypeReference<...>() {}`
 
 ### 🙋 내 답변과 피드백
 - **(2026-11-29) M10 개념 확인**
@@ -1345,7 +1354,35 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 
 - **(2026-11-30) 10-3-① pom** — `<dependency>`(springdoc-openapi-starter-webmvc-ui, version `${springdoc-openapi-starter-webmvc-ui-version}`)는 **교육생 요청으로 튜터 추가**. `<properties>`의 버전 키(3.0.3)도 **교육생 요청으로 튜터 추가** → 10-3-① 완료. 다음: `SwaggerConfig` 작성
 
+- **(2026-11-30) 10-3-② `SwaggerConfig` 확인 보고** — 제목 "맛집 노트 API 명세서" ⭕(`@OpenAPIDefinition` 적용), API 5개·MVC 주소 없음, Execute **200** ✅(DB 계정 root로 복구 확인). ⚠️ 튜터 예상("`@Bean` 없으면 MVC 주소 섞임") **정정**: springdoc은 기본값으로 `@RestController`/`@ResponseBody` 메서드만 문서화하고 뷰 이름을 돌려주는 `@Controller`는 뺌 + REST 컨트롤러가 `ReviewRestController` 하나뿐 → 그룹 유무와 상관없이 5개. `@Bean` 누락 확인 방법은 **"Select a definition" 드롭다운에 "리뷰 API" 그룹이 있는가**로 바꿈. 할 일: `reviewApi()`에 M2 복습 애너테이션 추가, description 실제 설명으로
+  - 교육생: "M시리즈 예제를 모른다, 상세히 알려 달라" → 이후 지난 마일스톤을 안다고 가정하지 않고 개념부터 설명. 튜터 설명: 빈 = 스프링이 만들어 보관하는 객체 / 만드는 법 ① 클래스에 `@Controller`·`@Service` 등 ② 라이브러리 클래스(`GroupedOpenApi`)는 직접 못 붙이니 **객체를 반환하는 메서드** / `@Configuration`(클래스: 빈 만드는 메서드가 있다) + **`@Bean`**(메서드: 앱 시작 때 실행해 반환값을 빈으로 보관). `@Bean`이 없으면 아무도 `reviewApi()`를 호출하지 않음 → 그룹 없음. 할 일: `@Bean` 붙이기, description 수정, 드롭다운 확인
+  - 2차: `@Bean` + import ⭕ → "Select a definition"에 "리뷰 API" 그룹 확인 ✅. 💅 description "자유 기입" 남음
+- **(2026-11-30) 10-3-③ 👀 교안 21~23장 설명**: `@Tag`(클래스, 섹션 제목) / `@Operation(summary, description)`(메서드) + `@ApiResponses`(상태 코드별 설명, **문서용일 뿐** 실제 코드는 ResponseEntity·핸들러) / `@Schema(description, requiredMode, example)`(DTO, `REQUIRED`도 문서 표시만 → 검증은 `@NotBlank`+`@Valid`) / +α `@Parameter`, `@ParameterObject`. 과제(맛보기): 클래스 `@Tag("리뷰 API")`, `list`·`write`에 `@Operation`, `Review`의 `title`·`rating`에 `@Schema` → 결과 대기
+  - 교육생: 클래스에 `@Tag(name = "리뷰 관리")` ⭕(description 없음), `delete` 반환 타입 `<Void>`로 고침 ⭕. `@Operation`은 **교육생 요청으로 튜터가 5개 메서드 모두 작성**(summary + 실제 동작·상태 코드 201/204/401/403을 description에). 남은 것: `Review`의 `@Schema`
+  - `@Tag` description도 교육생 요청으로 튜터 추가("맛집 리뷰 목록 검색·상세 조회·작성·수정·삭제 API")
+  - `Review` `@Schema`도 교육생 요청으로 튜터 작성: 클래스 `title="Review(리뷰)"`, REQUIRED+example = `title`·`content`·`rating`(1~5, JSP 폼의 required와 맞춤), NOT_REQUIRED = `rno`·`mno`·`imageName`·`createdAt`·`writer`(설명에 "누가 채우는지": 자동 채번/로그인 정보/DB/조회 시). 재시작 후 Schemas `*`·예시값 확인 대기
+
+- **(2026-11-30) 10-4-① CORS 에러 재현** — `localhost:8080` 화면 Console에서 `fetch('http://127.0.0.1:8080/api/v1/reviews')` → `blocked by CORS policy: No 'Access-Control-Allow-Origin' header` + ⭐ `net::ERR_FAILED 200 (OK)`(서버는 정상 200, 브라우저가 JS에 안 넘김) + `TypeError: Failed to fetch`(JS는 이유를 모름 → 위 빨간 줄을 봐야 함). 단순 GET이라 preflight 없음. 다음: `addCorsMappings` 작성 → 재실행·Network 탭 헤더 확인
+- **(2026-11-30) 10-4-② preflight 실험** — `fetch(.../reviews/9999, {method:'DELETE'})` → 브라우저 `Response to preflight request doesn't pass access control check` + `DELETE ... net::ERR_FAILED`(상태 코드 없음). 서버 로그: `OPTIONS /api/v1/reviews/9999` 시작·끝(0ms)만. 교육생 Q "메서드는 실행됐나?" → ❌. 증거: ① DELETE 줄 없음 ② M9의 **"처리 대상:" 줄 없음**(handler가 `HandlerMethod`가 아님 = Spring이 preflight 전용 처리) ③ 0ms. GET 실험은 `ReviewRestController#list`가 찍혔던 것과 대비
+- **(2026-11-30) 10-4-③ `addCorsMappings` 리뷰** — 교육생 작성: `WebConfig`에 `@Override addCorsMappings`, `addMapping("/api/v1/**")`·`allowedMethods("GET","POST","PUT","DELETE")`·`allowedOrigins("http://localhost:8080")` → **수정 없음 ⭕** (API만 엶, PATCH 없음 맞음, `*` 대신 정확한 주소). 다음: 재시작 후 GET 배열·DELETE 9999 상태 코드(예상 401)·서버 로그 확인
+  - 결과: GET → 리뷰 배열 ✅, DELETE 9999 → **401** ✅ (preflight 통과 → 실제 DELETE가 `delete()`까지 가서 비로그인 401)
+- **(2026-11-30) "브라우저가 localhost이고 Spring 서버는 127.0.0.1에 있는 건가?"** → 서버는 **8080 포트에 하나**. `localhost`·`127.0.0.1` = 같은 컴퓨터의 이름/IP. Origin은 브라우저가 **주소 문자열**로 비교: 화면을 연 주소(`localhost:8080`) vs fetch 대상(`127.0.0.1:8080`) → 글자가 달라 다른 Origin. 허락받은 건 "localhost 주소로 연 화면". Network 탭: 요청 `Origin` 헤더 / 응답 `Access-Control-Allow-Origin`. 확인 Q: 127.0.0.1로 화면 열고 localhost로 fetch하면? → 교육생 "실패한다" ⭕ (화면 Origin = `127.0.0.1:8080`, 허락 목록에 없음). **10-4 완료**
+
+- **(2026-11-30) 10-5-① `EtcRestController`** — 교육생: 클래스(`@RequestMapping("/api/v1/etc")`·`@RestController`·`@Tag("기타 API", description 빈 값)`)와 `bingImage()` 시그니처(`@GetMapping("/bingimage")`·`@Operation`·`ResponseEntity<Map<String,Object>>`) 작성. **본문과 import 6개는 교육생 요청으로 튜터 작성**(UriComponentsBuilder → RestClient get/retrieve/body(ParameterizedTypeReference) → ok). `@Tag` description도 교육생 요청으로 튜터 작성. 교육생: `SwaggerConfig.etcApi()`(`@Bean`, "기타 API", `/api/v1/etc/**`) ⭕ 처음부터 `@Bean` 붙임. Swagger Execute → 응답에 `images` 배열 ✅ **10-5 RestClient 완료**. 확인 Q: 화면에서 `fetch('/api/v1/etc/bingimage')` → CORS 에러? → 교육생 "안 난다, 브라우저를 거치지 않으면 상관없다" — 결론 ⭕, 이유 보충: 이 fetch도 브라우저를 거침. ① 브라우저→우리 서버는 `/`로 시작 = **같은 Origin**이라 검사 불필요 ② 서버→Bing은 RestClient라 브라우저를 안 거침(학생 설명은 이 구간). Network 탭엔 bing.com 요청 **안 찍힘**
+- **(2026-11-30) 10-5-② 👀 HTTP Interface 설명(교안 31~34장)**: MyBatis Mapper와 같은 발상(interface 선언 → proxy 구현체). `@HttpExchange`(기본 주소)·`@GetExchange`(보낸다 ↔ `@GetMapping` 받는다)·`@RequestParam`(값을 넣음, 반대 방향). `RestClient` → `RestClientAdapter` → `HttpServiceProxyFactory` → `createClient()` → `@Bean`. 컨트롤러는 주입받아 한 줄 호출, `ParameterizedTypeReference` 불필요, `@MockitoBean`으로 테스트 쉬움. API 1~2개 RestClient / 여러 개·자주 HTTP Interface. 맛집 노트는 Bing 하나라 설명만
+
+- **(2026-11-30) M10 셀프 체크 (⭕1 △2 ❌2)**
+  - Q1 리뷰 3번 삭제 REST 방식? → "POST /api/review/v1/delete, 201" ❌ → `DELETE /api/v1/reviews/3`, **204**(URL=자원 명사, 행위=메서드 / 201은 생성용, 삭제는 돌려줄 게 없음 = `noContent()`)
+  - Q2 새 `/api/v1/members`가 Swagger에 안 보임 → "SwaggerConfig" △ → 정확히는 `GroupedOpenApi`의 `pathsToMatch`에 안 걸림 → `memberApi()` 그룹 추가
+  - Q3 `@Schema(REQUIRED)`인 title 없이 POST → 400? → "400 발생" ❌ → 안 남. 문서 표시뿐, 막으려면 `@NotBlank`+`@Valid`
+  - Q4 Talend는 되는데 React(5173)는 에러 → "CORS 설정" △ → 어디: `WebConfig.addCorsMappings`의 `allowedOrigins`에 `http://localhost:5173` 추가
+  - Q5 Bing 바탕화면 → "우리 서버를 거쳐 Bing으로 요청" ⭕ (+ RestClient, 브라우저는 같은 Origin만, proxy)
+  - 복습 Q: 리뷰 3번 제목만 수정 / 새 리뷰 작성 → 교육생 요청으로 튜터 답: `PATCH /api/v1/reviews/3` 200(일부 수정, 맛집 노트엔 PUT만 있어 전체를 보내야 함) / `POST /api/v1/reviews` 201. 6개 메서드 표로 정리
+- **(2026-11-30) 브라우저→A→B(proxy)면 결국 B에 접근하는 건데, 브라우저→B 직접과 보안상 뭐가 다른가?** → SOP가 지키는 건 B가 아니라 **B에 로그인된 사용자의 신분(쿠키)**. 브라우저는 B 요청에 사용자의 B 쿠키를 **자동으로 붙임** → 직접 fetch면 악성 페이지가 사용자 행세로 개인 정보를 읽을 수 있어 막음. proxy면 A **서버**가 보낸 요청이라 사용자 쿠키가 없음 → A 자신으로 접근, A가 원래 가져올 수 있던 것(공개 데이터·A의 API 키)만. B는 로그인·API 키·권한·횟수 제한·IP 차단으로 스스로 지킴(proxy면 A IP로 책임 소재 명확). 은행 예시. M11 CSRF와 연결(쿠키 자동 첨부)
+- **(2026-11-30) Talend에서 되는 건 브라우저를 안 거쳐서인가?** → ⭕ SOP는 **웹 페이지 안의 JS**에 거는 제한. Talend는 도구(Chrome 확장이지만 확장은 이 검사를 안 받는 권한) → Talend·Postman·curl·RestClient는 에러 없음, 화면 fetch만 막힘
+
 ### 🛠️ 트러블슈팅
+- **(2026-11-30) Chrome Console 붙여넣기 경고** ("Type 'allow pasting'"): 에러 아님, Self-XSS 방지 장치. 이해한 코드만 실행 → `allow pasting` 직접 타이핑 후 붙여넣기 or 코드 직접 타이핑
 - **(2026-11-29) 튜터 쪽 검증 도구 문제**: 이 세션 후반에 Claude가 PowerShell로 돌린 `mvnw` 결과(compile EXIT=0, surefire 리포트)가 **실제로 새로 실행된 결과가 아니었음**(리포트가 옛것: `ReviewRestControllerTest` 4개로 나옴, 실제 7개). → 9-5 "테스트 전부 통과", M9 마지막 compile OK는 **검증 안 된 것**으로 정정. 앞으로 테스트는 교육생이 STS `Run As > JUnit Test`로 돌린 결과를 기준으로. 원인: 이 PC의 명령줄엔 **JDK가 없음**(`java -version` 출력 없음, `C:\Program Files\Java` 없음) → `mvnw`가 아무것도 못 하고 끝남. STS는 자체 JRE로 빌드하므로 STS의 자동 빌드(`.class` 갱신 시각)와 JUnit 창이 유일한 실행 근거
 - **(2026-11-30) Swagger에서 `GET /api/v1/reviews` → 500**: 응답은 `application/problem+json` + `"detail":"Internal Server Error"`(M8 8-6-5 핸들러가 내부 정보 숨김 ⭕). Swagger 화면의 **Server response**(실제 결과) vs **Responses**(명세서: 200·500 나열)를 헷갈림 → 실제는 500. STS Console의 `Caused by:` = `Access denied for user 'ssafy'@'localhost' to database 'matzip'` → **Swagger 문제가 아니라 DB 권한 문제**. `application.properties` 계정이 `root/1234` → `ssafy/ssafy`로 바뀌었는데 MySQL의 `ssafy` 계정엔 `matzip` 권한이 없음. 교훈: 응답이 숨기면 **로그의 Caused by**가 진짜 원인 / "방금 바꾼 것"부터 의심
 
@@ -1355,15 +1392,39 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 
 - **(2026-11-30) `SwaggerConfig` 없이도 Swagger가 뜨는 이유는?** → **Boot 자동 구성(Auto-Configuration)**. starter jar 안의 `META-INF/spring/...AutoConfiguration.imports`에 springdoc 설정 클래스가 등록돼 있어서, 의존성만 추가해도 Boot가 `/v3/api-docs`·`/swagger-ui` 빈을 알아서 만든다(DataSource·MyBatis가 properties만으로 되는 것과 같은 원리). 이때 문서는 **기본값**: 제목 "OpenAPI definition", 버전 "v0", 그룹 없이 **모든 Controller**를 스캔. `SwaggerConfig`는 "띄우는" 코드가 아니라 **기본값을 바꾸는** 코드(제목·버전 = `@OpenAPIDefinition`, 보여 줄 범위 = `GroupedOpenApi`). 자동 구성은 `@ConditionalOnMissingBean` 같은 조건으로 "내가 만든 빈이 있으면 내 것 우선"
 
+- **(2026-11-30) `@Bean` 붙이기 전엔 그룹이 아니라 모든 REST API를 보여 준 건가?** → ⭕ 그룹이 없으면 springdoc이 **기본 문서 하나**에 JSON 반환 API 전부를 담음. 지금은 REST 컨트롤러가 하나라 같아 보였을 뿐. 컨트롤러가 늘면(예: `/api/v1/members`) 그룹 없음 = 한 문서에 섞임 / 그룹 있음 = `pathsToMatch`로 걸러 그룹별 문서. `GroupedOpenApi` = "이 문서에 어떤 주소를 담을지" 필터
+
+- **(2026-11-30) `@Schema`·`@Tag`·`@Operation`을 쓰는 이유는?** → API를 쓰는 사람(프론트·앱·다른 팀, 코드를 못 봄)이 **문서만 보고 바로 쓰게**. 동작은 안 바뀌고 문서만 바뀜. 없으면: 섹션 이름 = 클래스 이름 / API 옆 설명 없음(로그인 필요?, 403?, 응답 body?) / 필드가 전부 같아 보임(mno도 보내야 하나? rating 범위?), Try it out이 `"string"`·`0`. 따로 쓴 문서(엑셀·노션)는 코드가 바뀌면 거짓말이 되지만, 애너테이션은 코드 옆에 있고 서버 켤 때마다 **최신 코드로 문서 재생성**. ⚠️ 문서에 적을 뿐 강제 안 함 → 코드 바꾸면 설명도 같이
+
+- **(2026-11-30) SOP는 브라우저에 구현돼 있나?** → ⭕ 브라우저(Chrome·Edge 등)의 보안 규칙. 서버는 요청을 **정상 처리하고 200을 보냄** → 브라우저가 응답에 허락 헤더가 없으면 JS에 안 넘김 → 에러는 **브라우저 Console에만**(서버 로그엔 요청이 찍힘). Talend·curl·서버→서버(`RestClient`)는 해당 없음. 해결: 내 서버면 CORS 헤더(`addCorsMappings`), 남의 서버면 proxy(10-5). 확장 프로그램은 내 브라우저에서만 통함
+- **(2026-11-30) `fetch(...)` 한 줄은 무슨 코드라서 서버가 할 일이 있나?** → 브라우저 JS가 HTTP 요청을 보내는 함수. Swagger Execute·Talend와 **같은 `GET /api/v1/reviews` 요청** → 서버는 평소대로 Interceptor 로그 → `list()` → Service → MyBatis → 200 JSON. 차이는 응답 도착 **후 브라우저**에서(다른 Origin + 허락 헤더 없음 → JS에 안 넘김). 실무: React 화면(5173)이 API(8080)를 fetch할 때 → API 서버가 허락
+- **(2026-11-30) "그럼 서버 코드는 실행된 거잖아요"** → ⭕ SOP/CORS는 **읽기**를 막지 실행을 막지 않음. 단순 요청(GET, form POST)은 서버 코드 실행됨(원래 form·img로도 보낼 수 있던 요청). PUT·DELETE·JSON POST는 **preflight(OPTIONS)에서 허락 없으면 실제 요청을 안 보냄** → 서버 코드 실행 안 됨. ⚠️ CORS는 서버 보안이 아니라 브라우저 사용자 보호 → Talend·curl은 그냥 보냄. 서버 보호는 401·403 검사, Spring Security. `allowedMethods` = preflight에서 허락할 메서드
+- **(2026-11-30) 쓰기 요청은 아예 서버에 가기 전에 막히나?** → 기준은 읽기/쓰기가 아니라 **단순 요청 여부**. JSON POST(`write`)·PUT·DELETE = preflight 대상 → 거절되면 실제 요청 안 보냄. ⚠️ form 형식 POST는 쓰기인데도 단순 요청 → 서버 실행됨(CSRF는 Security에서 따로 막음, M11). OPTIONS 자체는 서버에 감(서버가 거절 응답 → 브라우저가 본 요청 생략). 선택 실험: `DELETE /api/v1/reviews/9999` fetch → Network 탭에 OPTIONS만
+- **(2026-11-30) `allowedOrigins`의 localhost:8080은 나중에 프론트가 올라갈 포트?** → ⭕ 개념상 **API를 fetch하는 화면(프론트)의 주소**를 적음(API 서버 자신 아님). 지금은 실험용(JSP 화면 localhost:8080 → 127.0.0.1로 일부러 다른 Origin). JSP가 같은 Origin으로 부르면 CORS 불필요. React·Vue 개발 = `http://localhost:5173`, 배포 = 실제 도메인. API 서버는 계속 8080. 여러 개 쉼표 가능, `"*"`는 실습용
+- **(2026-11-30) CORS 설정은 어디서?** → **API를 가진 서버**(허락 헤더는 응답에 실림). 맛집 노트: `config/WebConfig`에 `addCorsMappings` `@Override`. 3가지 위치: ① `@CrossOrigin`(컨트롤러·메서드) ② `addCorsMappings`(WebMvcConfigurer, 보통) ③ `CorsConfigurationSource` 빈(Security 사용 시, Filter 단계라 MVC 설정보다 먼저 막을 수 있음 → M13에서 이동)
+
 ### ⏭️ 남은 일
 - [x] 10-1 CRUD 완성: 목록·검색 GET / 수정 PUT / 삭제 DELETE 204 / 남의 글 403 테스트 / `ReviewRestControllerTest` 추가 (2026-11-29, 테스트 11개 통과)
 - [x] 10-2 URL `/api/v1/reviews` + 👀 API Versioning (2026-11-29)
-- [ ] 10-3 Swagger (springdoc 3.x)
-- [ ] 10-4 CORS (👀 + `addCorsMappings`)
-- [ ] 10-5 RestClient (Bing proxy) + 👀 HTTP Interface
-- [ ] 셀프 체크 (교안 18·24·35장)
+- [x] 10-3 Swagger (springdoc 3.x) + `@Tag`·`@Operation`·`@Schema` (2026-11-30)
+- [x] 10-4 CORS (👀 + `addCorsMappings`) (2026-11-30)
+- [x] 10-5 RestClient (Bing proxy) + 👀 HTTP Interface (2026-11-30)
+- [x] 셀프 체크 (교안 18·24·35장) (2026-11-30)
+- [ ] Notion 업로드 → 학습 정리 스레드 담당
+- ⏸️ (선택, 안 함) `index.jsp` 배경에 Bing 이미지 / HTTP Interface 🔍 직접 구현
 
 ### 📌 다음 세션 시작점
+**(2026-11-30) M10 완료 ✅ → 다음: M11 Spring Security** (`PLAN.md` M11)
+
+다음 세션 시작할 때:
+1. Notion [ Spring Framework ] → **Spring Security pt.1**(요약 페이지 → 상세 페이지) 먼저 읽고, 교육생은 교안을 미리 안 읽었으니 **개념부터 설명**(지난 마일스톤 예제를 안다고 가정하지 말 것)
+2. 연결고리: M10에서 나온 "쿠키가 자동으로 붙는다"(proxy 보안 질문) → CSRF, CORS 설정은 M13에서 `CorsConfigurationSource`로 이동
+3. M10 Notion 페이지는 학습 정리 스레드에서 올림 → 링크가 생기면 M10 제목에 추가
+- 짚을 사소한 것(선택): `EtcRestController`는 요청마다 `RestClient.create()` → 실무에선 빈으로 한 번만(교안 30장 💡)
+- 검증: 명령줄 JDK 없음 → STS 결과 기준. M10 커밋은 아직 안 함(교육생이 요청하면)
+
+<details><summary>지난 📌 (2026-11-30 오전, M10 10-3 진행 중)</summary>
+
 **(2026-11-30) M10 10-3 진행 중: ① pom 완료(교육생 요청으로 튜터 추가) · ② `SwaggerConfig` 교육생 작성(리뷰 전) · DB 500 트러블슈팅 해결 → 다음: `SwaggerConfig` 리뷰**
 
 다음 세션 시작할 때:
@@ -1378,6 +1439,8 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 5. 그다음 10-4 CORS → 10-5 RestClient → 셀프 체크 → Notion 업로드
 - 짚을 사소한 것(선택): `ReviewRestController.delete` 반환 타입 `<Review>` → 명세 `<Void>`, `loginUser	==` 탭 문자
 - 검증: 명령줄에 JDK가 없어 `mvnw`가 안 돌아감 → STS 결과 기준. MySQL CLI 조회는 권한 분류기에 막힘(앱 계정 사용) → DB 상태도 교육생 화면 기준
+
+</details>
 
 <details><summary>지난 📌 (2026-11-29)</summary>
 

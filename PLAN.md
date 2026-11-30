@@ -248,18 +248,18 @@ M7에서 만든 `ReviewRestController`(상세·작성)를 **CRUD 전체**로 넓
 - [x] 🔍 URL을 교안·샘플 관례대로 `/api/v1/reviews`로 바꾸기 (복수형 + 버전). 테스트의 URL도 같이 수정
 
 **10-3. Swagger (교안 19~24장, TODO 08)** 🔍 설정만
-- [ ] `springdoc-openapi-starter-webmvc-ui` 의존성 추가 (Boot 4 → **3.x** 버전, FW_10 `pom.xml` 참고)
-- [ ] `/swagger-ui/index.html`에서 리뷰 API 목록 확인 → Execute로 실제 호출
-- [ ] 👀 `@Tag`·`@Operation`·`@Schema`로 설명 달기 (`ReviewRestController` 한 곳만)
+- [x] `springdoc-openapi-starter-webmvc-ui` 의존성 추가 (Boot 4 → **3.x** 버전, FW_10 `pom.xml` 참고)
+- [x] `/swagger-ui/index.html`에서 리뷰 API 목록 확인 → Execute로 실제 호출
+- [x] 👀 `@Tag`·`@Operation`·`@Schema`로 설명 달기 (`ReviewRestController` 한 곳만)
 
 **10-4. CORS (교안 25·26장, TODO 09)** 👀 + 🔍 한 줄
-- [ ] 👀 SOP와 CORS 개념, preflight
-- [ ] 🔍 `WebConfig.addCorsMappings`로 `/api/v1/**` 허용 (M13에서 Security용 `CorsConfigurationSource`로 옮긴다)
+- [x] 👀 SOP와 CORS 개념, preflight
+- [x] 🔍 `WebConfig.addCorsMappings`로 `/api/v1/**` 허용 (M13에서 Security용 `CorsConfigurationSource`로 옮긴다)
 
 **10-5. RestClient (교안 27~35장, TODO 10·11)** 🔍
-- [ ] 🔍 proxy API `GET /api/v1/etc/bingimage`: `RestClient`로 Bing 오늘의 이미지 조회 → JSON 그대로 반환 (API 키 불필요)
-- [ ] 👀 HTTP Interface(`@GetExchange`)로 정리하는 방식 (교안 31~34장). 원하면 🔍로 바꿔서 빈 등록까지
-- [ ] (선택) 메인 화면(`index.jsp`) 배경에 Bing 이미지 표시 (JSP 최소)
+- [x] 🔍 proxy API `GET /api/v1/etc/bingimage`: `RestClient`로 Bing 오늘의 이미지 조회 → JSON 그대로 반환 (API 키 불필요)
+- [x] 👀 HTTP Interface(`@GetExchange`)로 정리하는 방식 (교안 31~34장). 원하면 🔍로 바꿔서 빈 등록까지
+- [ ] ⏸️ (선택, 안 함) 메인 화면(`index.jsp`) 배경에 Bing 이미지 표시 (JSP 최소)
 
 **셀프 체크**: 교안 18·24·35장 ✍️ (+ "GET 검색은 왜 `@RequestBody`가 아닐까?", "남의 서버는 CORS를 내가 못 바꾸는데 어떻게 데이터를 가져올까?")
 
@@ -424,3 +424,4 @@ Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configur
 | 2026-11-29 | **M9 완료** | 9-1 `postHandle` 삭제로 마무리. 9-2 `instanceof HandlerMethod` → "Controller#메서드" 로그(preHandle, 본문은 교육생 요청으로 튜터 작성). 9-3 Logging `/**`·`/upload/**` 제외·`order(0)`, LoginCheck `order(1)`(처음엔 반대 → 수정). 9-4 비로그인 `/review/write` 로그로 "막혀도 Logging의 처리 대상·요청 끝은 찍힘" 확인. 9-5 `addViewControllers("/")`로 `MainController` 삭제, 테스트 통과. 셀프 체크 4/5(Q1 after 누락, Q4 null). 트러블슈팅: 다른 탭에서 Organize Imports. 질문: 현업의 `addViewControllers`. Notion 업로드. **다음: M10 REST API 심화** |
 | 2026-11-29 | M10 10-1·10-2 완료, 10-3 설명까지 | 10-1 `ReviewRestController` CRUD: 목록·검색 GET(`@ModelAttribute ReviewSearch`), 수정 PUT(URL rno 우선, 수정 후 다시 조회), 삭제 DELETE 204. 401 경로 `return` 누락과 mno 자리에 rno를 넘긴 실수 수정. 테스트 ⑧~⑪은 교육생 요청으로 튜터 작성, 11개 통과. 10-2 `/api/v1/reviews` + 👀 API Versioning. 교육생 요청: 명세마다 메서드명은 튜터가 정함. 질문: 수정 후 다시 조회하는 이유. 트러블슈팅: 명령줄에 JDK 없음 → STS 기준으로 검증. 10-3 Swagger 개념(교안 19·20장)과 명세 전달. **다음: 10-3 pom·`SwaggerConfig` 작성** (`STUDY_LOG.md` M10 📌) |
 | 2026-11-30 | M10 10-3 진행 중 | ① pom springdoc 3.0.3(의존성·프로퍼티 모두 교육생 요청으로 튜터 추가). 질문: SwaggerConfig 없이 Swagger가 뜨는 이유 → Boot 자동 구성(AutoConfiguration.imports, `@ConditionalOnMissingBean`), SwaggerConfig는 기본값을 바꾸는 코드. 트러블슈팅: Execute 500 → Server response(실제) vs Responses(명세) 구분, Console `Caused by` = `ssafy` 계정 matzip 권한 없음 → 계정 되돌림. ② `SwaggerConfig` 교육생 작성(`@Bean` 누락, 리뷰 전). **다음: SwaggerConfig 리뷰** (`STUDY_LOG.md` M10 📌) |
+| 2026-11-30 | **M10 완료** | 10-3 `SwaggerConfig` `@Bean` 누락 수정(그룹 확인), `@Tag`·`@Operation`·`@Schema`(교육생 요청으로 튜터 작성, Tag name은 교육생). 10-4 CORS: `localhost`↔`127.0.0.1` fetch로 에러 재현, DELETE preflight 실험(OPTIONS만, "처리 대상" 로그 없음), `addCorsMappings` 교육생 작성(수정 없음) → GET 배열·DELETE 401. 10-5 `EtcRestController.bingImage()` RestClient proxy(본문은 교육생 요청으로 튜터), `etcApi()` 그룹 교육생, 👀 HTTP Interface. 셀프 체크 ⭕1 △2 ❌2(REST 삭제 URL·204, `@Schema` REQUIRED는 검증 아님). 질문: `@Bean` 전엔 기본 문서, SOP는 브라우저 규칙, 서버 코드는 실행됨(읽기만 막음), proxy와 쿠키(신분) 보안 차이. 교육생 요청: 지난 마일스톤을 안다고 가정하지 말고 설명. Notion 업로드는 학습 정리 스레드 담당. **다음: M11 Spring Security** |
