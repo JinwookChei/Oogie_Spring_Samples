@@ -1677,7 +1677,7 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - [ ] 정리(M13 전 또는 시작 때): schema.sql 2곳(DROP DATABASE 제거, role을 CREATE TABLE 안으로), 주석 블록 삭제(SecurityConfig InMemory·import, MemberController login·logout, index.jsp 옛 c:choose), LoginCheckInterceptor 클래스·WebConfig 주석 삭제, UserDetailsServiceTest 주석 비밀번호 123→111
 
 ### 📌 다음 세션 시작점
-**(2026-12-02) M12 완료 ✅ → 다음: M13 JWT로 REST API 인증** (`PLAN.md` M13). 시작 전 위 ⏭️ 정리 목록부터. 교안 Notion [JWT] 먼저 읽고 개념(Session vs JWT)부터 설명. 샘플 FW_13(zip 있음). ADMIN 계정 wook@matzip.com / 111. 커밋: M11·M12 변경 아직 커밋 안 함(요청 시 main, Claude 서명 없음, application.properties 줄바꿈 제외)
+**(2026-12-02) M12 완료 ✅ → 다음: M13 JWT로 REST API 인증** (`PLAN.md` M13). (2026-12-02 추가: JWT 심화 교안 3개 → 이어서 **M14 Refresh·Swagger 토큰**, **M15 GitHub OAuth2** 편성. M15는 GitHub OAuth App 등록·client-secret 환경 변수가 준비물) 시작 전 위 ⏭️ 정리 목록부터. 교안 Notion [JWT] 먼저 읽고 개념(Session vs JWT)부터 설명. 샘플 FW_13(zip 있음). ADMIN 계정 wook@matzip.com / 111. 커밋: M11·M12는 2026-12-02 `1c7c0f6`으로 main 푸시 완료(application.properties 줄바꿈 변경은 계속 제외, guides/로그인_3단계_흐름.html 포함). 이 기록 갱신은 다음 커밋에 포함
 
 <details><summary>지난 📌 (M12 진행 중)</summary>
 

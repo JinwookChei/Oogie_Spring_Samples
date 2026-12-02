@@ -239,25 +239,40 @@ return true;</code></pre>
         <span class="eyebrow">③ Spring Security · M11~M12</span>
         <h3>로그인 처리·검사·권한을 필터가 맡는다</h3>
         <ul>
-          <li>검사: <code>SecurityConfig.securityFilterChain()</code>의 <code>hasRole("USER")</code></li>
-          <li>로그인: <code>formLogin</code> → <code>CustomUserDetailsService.loadUserByUsername()</code> → <code>CustomUserDetails</code></li>
-          <li>비밀번호: <code>passwordEncoder()</code>(bcrypt)의 <code>matches</code>를 Security가 호출</li>
+          <li>검사: <code>securityFilterChain()</code>의 <code>hasRole("USER")</code></li>
+          <li>로그인: 우리 <code>login.jsp</code>가 POST <code>/member/login</code> → <code>UsernamePasswordAuthenticationFilter</code>가 가로챔 → <code>CustomUserDetailsService.loadUserByUsername()</code></li>
+          <li>비밀번호: <code>PasswordEncoder</code>(bcrypt)의 <code>matches</code>를 Security가 호출</li>
           <li>권한: <code>getAuthorities()</code> = <code>ROLE_</code> + role, <code>RoleHierarchy</code> ADMIN → USER</li>
-          <li>저장: 세션의 <code>SPRING_SECURITY_CONTEXT</code></li>
+          <li>저장: 세션의 <code>SPRING_SECURITY_CONTEXT</code>, 체크하면 <code>remember-me</code> 쿠키</li>
+          <li>꺼내기: Controller는 <code>@AuthenticationPrincipal</code>, JSP는 sec 태그</li>
         </ul>
         <span class="file">security/config/SecurityConfig.java</span>
 <pre><code>http.authorizeHttpRequests(authorize -> authorize
     .requestMatchers("/review/write", "/review/*/edit", "/review/*/delete")
     .hasRole("USER")
     .anyRequest().permitAll());
-http.formLogin(Customizer.withDefaults());
-http.logout(Customizer.withDefaults());</code></pre>
+http.csrf(disable -> disable.disable());
+http.formLogin(customizer -> customizer
+    .loginPage("/member/login")            // 화면: 우리 Controller
+    .loginProcessingUrl("/member/login")   // 처리: Security 필터
+    .usernameParameter("email")
+    .failureUrl("/member/login?error")
+    .defaultSuccessUrl("/")
+    .permitAll());
+http.logout(customizer -> customizer
+    .logoutUrl("/member/logout")
+    .invalidateHttpSession(true)
+    .logoutSuccessUrl("/"));
+http.rememberMe(customizer -> customizer.tokenValiditySeconds(60));</code></pre>
         <span class="file">security/service/CustomUserDetailsService.java</span>
 <pre><code>Member member = memberDao.selectByEmail(username);
 if (member == null) {
     throw new UsernameNotFoundException(username);
 }
 return new CustomUserDetails(member);</code></pre>
+        <span class="file">controller/ReviewController.java</span>
+<pre><code>String writeReview(..., @AuthenticationPrincipal CustomUserDetails loginUser, ...) {
+    int mno = loginUser.getMember().getMno();</code></pre>
       </article>
     </div>
   </section>
@@ -271,15 +286,58 @@ return new CustomUserDetails(member);</code></pre>
         </thead>
         <tbody>
           <tr><th scope="row">로그인 검사 위치</th><td>각 Controller 메서드 안 (5곳)</td><td>DispatcherServlet이 Controller 직전에 부르는 <code>preHandle</code></td><td>DispatcherServlet <b>앞</b>의 Filter (<code>AuthorizationFilter</code>)</td></tr>
-          <tr><th scope="row">검사 대상 지정</th><td>코드에 if를 넣은 메서드</td><td><code>addPathPatterns(...)</code></td><td><code>requestMatchers(...).hasRole("USER")</code></td></tr>
-          <tr><th scope="row">로그인 처리</th><td colspan="2"><code>MemberController.login()</code> + <code>MemberService.login()</code> (우리가 작성)</td><td><code>UsernamePasswordAuthenticationFilter</code> (Security). 우리는 <code>loadUserByUsername</code>로 회원만 찾아 준다</td></tr>
-          <tr><th scope="row">비밀번호 비교</th><td colspan="2"><code>equals</code> (DB에 평문 저장)</td><td><code>PasswordEncoder.matches</code> (DB에 <code>{bcrypt}</code> 암호문)</td></tr>
-          <tr><th scope="row">로그인 정보 저장</th><td colspan="2">세션 속성 <code>loginUser</code> = <code>Member</code></td><td>세션 속성 <code>SPRING_SECURITY_CONTEXT</code> = <code>SecurityContext</code> → <code>CustomUserDetails</code> → <code>Member</code></td></tr>
-          <tr><th scope="row">막혔을 때 응답</th><td>Controller가 <code>redirect:/member/login</code></td><td><code>sendRedirect</code> + <code>return false</code>를 직접 작성</td><td>Security가 302 <code>/login</code> (원래 주소 기억), 권한 부족이면 403</td></tr>
+          <tr><th scope="row">검사 대상 지정</th><td>코드에 if를 넣은 메서드</td><td><code>addPathPatterns(...)</code></td><td><code>requestMatchers(...).hasRole("USER")</code>, 더 세밀하게는 메서드 보안</td></tr>
+          <tr><th scope="row">로그인 화면</th><td colspan="2"><code>GET /member/login</code> → <code>login.jsp</code></td><td>그대로. <code>loginPage("/member/login")</code>로 Security에 알려 준다</td></tr>
+          <tr><th scope="row">로그인 처리</th><td colspan="2"><code>MemberController.login()</code> + <code>MemberService.login()</code> (우리가 작성)</td><td><code>POST /member/login</code>을 <code>UsernamePasswordAuthenticationFilter</code>가 가로챈다(<code>loginProcessingUrl</code>). 우리는 <code>loadUserByUsername</code>로 회원만 찾아 준다</td></tr>
+          <tr><th scope="row">비밀번호 비교</th><td colspan="2"><code>equals</code> (DB에 평문 저장)</td><td><code>DaoAuthenticationProvider</code>가 <code>PasswordEncoder.matches</code> (DB에 <code>{bcrypt}</code> 암호문)</td></tr>
+          <tr><th scope="row">로그인 정보 저장</th><td colspan="2">세션 속성 <code>loginUser</code> = <code>Member</code></td><td>세션 속성 <code>SPRING_SECURITY_CONTEXT</code> = <code>SecurityContext</code> → <code>Authentication</code> → <code>CustomUserDetails</code> → <code>Member</code></td></tr>
+          <tr><th scope="row">Controller에서 사용자 꺼내기</th><td colspan="2"><code>(Member) session.getAttribute("loginUser")</code></td><td><code>@AuthenticationPrincipal CustomUserDetails loginUser</code> → <code>getMember()</code></td></tr>
+          <tr><th scope="row">JSP에서 로그인 확인</th><td colspan="2"><code>${loginUser}</code>, <code>sessionScope.loginUser.mno</code></td><td><code>&lt;sec:authorize access="isAuthenticated()"&gt;</code>, <code>&lt;sec:authentication property="principal.member.name"/&gt;</code></td></tr>
+          <tr><th scope="row">막혔을 때 응답</th><td>Controller가 <code>redirect:/member/login</code></td><td><code>sendRedirect</code> + <code>return false</code>를 직접 작성</td><td>Security가 302 <code>/member/login</code> (원래 주소 기억), 권한 부족이면 403</td></tr>
+          <tr><th scope="row">로그아웃</th><td colspan="2"><code>MemberController.logout()</code>의 <code>session.invalidate()</code></td><td><code>LogoutFilter</code> (<code>logoutUrl</code>, <code>invalidateHttpSession</code>, <code>logoutSuccessUrl</code>)</td></tr>
+          <tr><th scope="row">브라우저를 닫으면</th><td colspan="2">JSESSIONID가 사라져 다시 로그인</td><td><code>remember-me</code> 쿠키가 있으면 <code>RememberMeAuthenticationFilter</code>가 자동 로그인</td></tr>
           <tr><th scope="row">권한(역할)</th><td colspan="2">없음 (로그인했나만 봄)</td><td><code>ROLE_USER</code>·<code>ROLE_ADMIN</code>, ADMIN이 USER를 포함</td></tr>
-          <tr><th scope="row">남는 약점</th><td>검사 중복, 하나 빠뜨리면 무방비</td><td>평문 비밀번호, 역할 없음, 로그인 처리·CSRF 등은 여전히 직접</td><td>설정을 배워야 함, 필터 단계 오류는 <code>@ControllerAdvice</code>가 못 받음</td></tr>
+          <tr><th scope="row">남는 약점</th><td>검사 중복, 하나 빠뜨리면 무방비</td><td>평문 비밀번호, 역할 없음, 로그인 처리 등은 여전히 직접</td><td>설정을 배워야 함, 필터 단계 오류는 <code>@ControllerAdvice</code>가 못 받음, CSRF는 지금 꺼 둠</td></tr>
         </tbody>
       </table>
+    </div>
+  </section>
+  <section class="block">
+    <h2>③에서 로그인 정보를 쓰는 곳</h2>
+    <p class="lede">로그인에 성공하면 <code>Authentication</code>(안에 <code>CustomUserDetails</code>)이 <code>SecurityContext</code>에 들어가고, 세션에 <code>SPRING_SECURITY_CONTEXT</code>로 저장됩니다. 요청마다 <code>SecurityContextHolderFilter</code>가 이것을 꺼내 두면 아래 세 곳에서 씁니다.</p>
+    <div class="cards">
+      <article class="card">
+        <span class="eyebrow">Controller</span>
+        <h3>@AuthenticationPrincipal</h3>
+        <ul>
+          <li>파라미터에 붙이면 로그인한 사용자의 principal(<code>CustomUserDetails</code>)이 들어온다</li>
+          <li>로그인 안 했으면 <code>null</code>. 화면 Controller는 URL 규칙이 먼저 막아 주니 null 검사가 필요 없다</li>
+          <li><code>ReviewRestController</code>는 401을 직접 돌려주려고 null 검사를 남긴다</li>
+          <li>작성자 mno = <code>loginUser.getMember().getMno()</code></li>
+        </ul>
+      </article>
+      <article class="card">
+        <span class="eyebrow">JSP</span>
+        <h3>sec 태그 (spring-security-taglibs)</h3>
+        <ul>
+          <li><code>&lt;sec:authorize access="isAuthenticated()"&gt;</code> / <code>"!isAuthenticated()"</code>: 로그인 여부로 보여 주기 (<code>index.jsp</code>)</li>
+          <li><code>&lt;sec:authentication property="principal.member.mno" var="loginMno"/&gt;</code>: 값을 꺼내 변수로 (<code>detail.jsp</code>)</li>
+          <li><code>principal.member.name</code>이 되는 이유: principal = <code>CustomUserDetails</code>, 그 안의 <code>getMember()</code></li>
+          <li>로그인 전 principal은 문자열 <code>"anonymousUser"</code>라 <code>principal.member</code>를 꺼내면 안 된다</li>
+          <li>화면에서 숨기는 것은 편의일 뿐, 실제 보안은 서버에서 막는다</li>
+        </ul>
+      </article>
+      <article class="card">
+        <span class="eyebrow">메서드 보안</span>
+        <h3>@Secured · @PreAuthorize · @PostAuthorize</h3>
+        <ul>
+          <li><code>@EnableMethodSecurity(securedEnabled = true, prePostEnabled = true)</code>로 켠다</li>
+          <li><code>@Secured("ROLE_ADMIN")</code>: 권한 이름을 글자 그대로 비교. <code>"ADMIN"</code>이라고 쓰면 403</li>
+          <li><code>@PreAuthorize</code>: 실행 <b>전</b> SpEL 검사, <code>#파라미터</code> 사용</li>
+          <li><code>@PostAuthorize</code>: 실행 <b>후</b> <code>returnObject</code> 검사. 삭제·수정에 쓰면 이미 실행된 뒤라 조회에만 안전</li>
+          <li>권한이 없으면 403. URL 규칙은 큰 단위로 한 곳에서, 메서드 보안은 인수·반환값까지 보고 세밀하게</li>
+        </ul>
+      </article>
     </div>
   </section>
 
@@ -295,8 +353,8 @@ return new CustomUserDetails(member);</code></pre>
       <article class="card">
         <span class="eyebrow">② → ③ · M11, M12</span>
         <h3>"로그인 자체"를 검증된 필터에 맡겼다</h3>
-        <p>Interceptor는 "로그인했나"만 봅니다. 비밀번호 암호화, 역할별 권한, 로그인 후 원래 주소로 돌려보내기, 세션 ID 교체, CSRF 방어는 모두 직접 짜야 했습니다. Spring Security는 이 일을 DispatcherServlet 앞 필터 묶음(<code>SecurityFilterChain</code>)에서 처리합니다.</p>
-        <p>우리 몫은 두 가지로 줄었습니다. <b>규칙</b>(<code>securityFilterChain</code>)과 <b>회원 찾는 법</b>(<code>CustomUserDetailsService</code>)입니다. 비밀번호 비교와 세션 저장은 Security가 합니다.</p>
+        <p>Interceptor는 "로그인했나"만 봅니다. 비밀번호 암호화, 역할별 권한, 로그인 후 원래 주소로 돌려보내기, 세션 ID 교체, 로그인 유지(Remember-Me)는 모두 직접 짜야 했습니다. Spring Security는 이 일을 DispatcherServlet 앞 필터 묶음(<code>SecurityFilterChain</code>)에서 처리합니다.</p>
+        <p>우리 몫은 세 가지로 줄었습니다. <b>규칙</b>(<code>securityFilterChain</code>), <b>회원 찾는 법</b>(<code>CustomUserDetailsService</code>), <b>회원 모양 맞추기</b>(<code>CustomUserDetails</code>)입니다. 로그인 화면은 우리 <code>login.jsp</code> 그대로이고, 그 폼의 POST 처리와 로그아웃을 필터가 가져가서 <code>MemberController</code>의 로그인·로그아웃 메서드가 사라졌습니다.</p>
       </article>
     </div>
   </section>
@@ -325,7 +383,7 @@ return new CustomUserDetails(member);</code></pre>
       uds: ['UserDetailsService', '(아직 없음)', 1], session: ['HttpSession', 'loginUser'], svc: ['Service', 'Member·Review']
     },
     s3: {
-      browser: ['브라우저', 'JSESSIONID 쿠키'], filter: ['SecurityFilterChain', 'Security 필터들'], ds: ['DispatcherServlet', 'HandlerMapping'],
+      browser: ['브라우저', 'JSESSIONID·remember-me'], filter: ['SecurityFilterChain', 'Security 필터들'], ds: ['DispatcherServlet', 'HandlerMapping'],
       ic: ['Interceptor', 'Logging만'], ctrl: ['Controller', 'Member·Review'], view: ['JSP View', '/WEB-INF/views'],
       uds: ['CustomUser-', 'DetailsService'], session: ['HttpSession', 'SecurityContext'], svc: ['Service', 'Member·Review']
     }
@@ -337,7 +395,7 @@ return new CustomUserDetails(member);</code></pre>
     { id: 's2', name: '② Interceptor', when: 'M6 · M9',
       sum: '검사만 LoginCheckInterceptor.preHandle()로 옮겼습니다. DispatcherServlet이 Controller를 부르기 직전에 Interceptor를 순서대로(Logging 0 → LoginCheck 1) 부릅니다. 로그인 처리는 ①과 같습니다.' },
     { id: 's3', name: '③ Spring Security', when: 'M11 · M12',
-      sum: 'DispatcherServlet 앞의 SecurityFilterChain이 로그인 처리, 검사, 권한을 맡습니다. 우리는 규칙(securityFilterChain)과 회원 찾는 법(CustomUserDetailsService)만 씁니다. 막힌 요청은 DispatcherServlet에 닿지도 않습니다.' }
+      sum: 'DispatcherServlet 앞의 SecurityFilterChain이 로그인 처리, 검사, 권한, 로그아웃, 로그인 유지를 맡습니다. 우리는 규칙(securityFilterChain)과 회원 찾는 법(CustomUserDetailsService, CustomUserDetails)만 씁니다. 로그인 화면은 우리 login.jsp 그대로이고, Controller와 JSP는 SecurityContext에서 로그인 정보를 꺼냅니다.' }
   ];
 
   // kind: req(들어감) ok(통과·성공) fail(막힘·실패) res(응답)
@@ -453,45 +511,73 @@ return new CustomUserDetails(member);</code></pre>
       ]}
     ],
     s3: [
-      { name: '비로그인 글쓰기', req: 'GET /review/write', result: '302 → /login', good: false, steps: [
+      { name: '비로그인 글쓰기', req: 'GET /review/write', result: '302 → /member/login', good: false, steps: [
         S('browser', 'req', '글쓰기 화면 요청', '로그인하지 않은 브라우저가 <code>/review/write</code>를 엽니다.'),
         S('filter', 'req', 'SecurityFilterChain 진입', 'Tomcat 필터 사이에 끼어 있는 Security가 우리 <code>securityFilterChain</code> 빈의 필터들을 순서대로 실행합니다.'),
-        S('session', 'req', 'SecurityContextHolderFilter', '세션에서 <code>SPRING_SECURITY_CONTEXT</code>를 찾습니다. 없으니 익명 사용자(anonymous)로 취급합니다.'),
+        S('session', 'req', 'SecurityContextHolderFilter', '세션에서 <code>SPRING_SECURITY_CONTEXT</code>를 찾습니다. 없고 remember-me 쿠키도 없으니 익명 사용자(anonymous)로 취급합니다.'),
         S('filter', 'fail', 'AuthorizationFilter: 규칙 검사', '익명 사용자에게는 <code>ROLE_USER</code>가 없어서 <code>AccessDeniedException</code>이 납니다.', '.requestMatchers("/review/write", "/review/*/edit", "/review/*/delete")\n.hasRole("USER")'),
-        S('filter', 'fail', 'ExceptionTranslationFilter', '아직 로그인 안 한 사용자라 "로그인하세요"로 처리합니다. 원래 요청(<code>/review/write</code>)을 세션에 기억해 둡니다(RequestCache).'),
-        S('browser', 'res', '302 → /login', 'DispatcherServlet, Interceptor, Controller는 한 번도 실행되지 않습니다. 그래서 LoggingInterceptor 로그도 없습니다.')
+        S('filter', 'fail', 'ExceptionTranslationFilter', '아직 로그인 안 한 사용자라 "로그인하세요"로 처리합니다. 원래 요청(<code>/review/write</code>)을 세션에 기억해 두고, <code>LoginUrlAuthenticationEntryPoint</code>가 <code>loginPage</code>로 보냅니다.', '.loginPage("/member/login")'),
+        S('browser', 'res', '302 → /member/login', 'DispatcherServlet, Interceptor, Controller는 한 번도 실행되지 않습니다. 이어지는 <code>GET /member/login</code>은 <code>permitAll()</code>이라 통과하고, 우리 <code>MemberController.loginForm()</code>이 <code>login.jsp</code>를 보여 줍니다.')
       ]},
-      { name: '로그인 성공', req: 'POST /login', result: '302 → 원래 주소', good: true, steps: [
-        S('browser', 'req', 'Security 기본 로그인 화면 제출', '<code>formLogin(Customizer.withDefaults())</code>가 만든 화면이 <code>username</code>(이메일), <code>password</code>, <code>_csrf</code> 토큰을 <code>/login</code>으로 POST 합니다.'),
-        S('filter', 'req', 'UsernamePasswordAuthenticationFilter', 'CsrfFilter가 토큰을 확인한 뒤, 이 필터가 POST /login을 가로챕니다. 로그인을 처리하는 Controller는 없습니다.'),
-        S('filter', 'req', 'AuthenticationManager에게 위임', '<code>DaoAuthenticationProvider</code>가 "이 아이디의 회원을 가져와 줘"라고 우리 서비스를 부릅니다.'),
-        S('uds', 'req', 'CustomUserDetailsService.loadUserByUsername()', 'username = 로그인 폼의 이메일입니다.', 'Member member = memberDao.selectByEmail(username);'),
+      { name: '로그인 성공', req: 'POST /member/login', result: '302 → 원래 주소 또는 /', good: true, steps: [
+        S('browser', 'req', '우리 login.jsp 폼 제출', '폼이 <code>email</code>, <code>password</code>, (체크하면) <code>remember-me</code>를 <code>/member/login</code>으로 POST 합니다. CSRF는 꺼 두어서 토큰이 없어도 됩니다.'),
+        S('filter', 'req', 'UsernamePasswordAuthenticationFilter', '<code>loginProcessingUrl("/member/login")</code>이라 이 필터가 POST를 가로챕니다. 그래서 <code>MemberController</code>에는 로그인 POST 메서드가 없습니다. 아이디는 <code>usernameParameter("email")</code>로 <code>email</code> 칸에서 읽습니다.', 'new UsernamePasswordAuthenticationToken(email, password)\n// principal = 이메일, credential = 비밀번호'),
+        S('filter', 'req', 'ProviderManager → DaoAuthenticationProvider', '<code>AuthenticationManager</code>(구현체 <code>ProviderManager</code>)가 Provider 목록 중 <code>DaoAuthenticationProvider</code>에게 맡깁니다. 이 Provider는 <code>UserDetailsService</code>와 <code>PasswordEncoder</code>를 가지고 있습니다.'),
+        S('uds', 'req', 'CustomUserDetailsService.loadUserByUsername()', 'username = 폼의 이메일입니다.', 'Member member = memberDao.selectByEmail(username);'),
         S('dbL', 'req', 'member 테이블 조회', '비밀번호 칸에는 <code>{bcrypt}$2a$10$…</code> 암호문이 들어 있습니다.'),
         S('uds', 'ok', 'CustomUserDetails로 감싸 반환', 'Member를 Security가 읽을 수 있는 <code>UserDetails</code> 모양으로 바꿔 줍니다.', 'getUsername()    → member.getEmail()\ngetPassword()    → {bcrypt}...\ngetAuthorities() → ROLE_ + role (예: ROLE_ADMIN)'),
-        S('filter', 'ok', 'passwordEncoder.matches()', '비교는 Security가 합니다. 암호문 안의 salt로 입력값을 똑같이 encode해서 같은지 봅니다(복호화가 아님).'),
-        S('session', 'ok', 'SecurityContext 저장', '로그인 정보(Authentication → CustomUserDetails)를 세션의 <code>SPRING_SECURITY_CONTEXT</code>에 넣습니다. 세션 고정 공격을 막으려고 세션 ID도 새로 바꿉니다.'),
-        S('browser', 'res', '302 → 원래 주소', '기억해 둔 <code>/review/write</code>로 돌려보냅니다. 기억한 주소가 없으면 <code>/</code>로 갑니다.')
+        S('filter', 'ok', 'passwordEncoder.matches()', '비교는 Security가 합니다. 암호문 안의 salt로 입력값을 똑같이 encode해서 같은지 봅니다(복호화가 아님). 성공하면 <code>Authentication</code>(principal = CustomUserDetails, 권한 목록)이 만들어집니다.'),
+        S('session', 'ok', 'SecurityContext 저장', '<code>Authentication</code>을 <code>SecurityContext</code>에 넣고 세션의 <code>SPRING_SECURITY_CONTEXT</code>로 저장합니다. 세션 고정 공격을 막으려고 세션 ID도 새로 바꿉니다.'),
+        S('browser', 'res', '302 → 원래 주소 또는 /', '기억해 둔 주소(<code>/review/write</code>)가 있으면 그리로, 없으면 <code>defaultSuccessUrl("/")</code>로 갑니다. <code>remember-me</code>를 체크했다면 이때 <code>remember-me</code> 쿠키도 함께 받습니다.')
       ]},
-      { name: '비밀번호 틀림', req: 'POST /login', result: '302 → /login?error', good: false, steps: [
-        S('browser', 'req', '로그인 화면 제출', '틀린 비밀번호로 POST /login'),
+      { name: '비밀번호 틀림', req: 'POST /member/login', result: '302 → /member/login?error', good: false, steps: [
+        S('browser', 'req', 'login.jsp 폼 제출', '틀린 비밀번호로 POST <code>/member/login</code>'),
         S('filter', 'req', 'UsernamePasswordAuthenticationFilter', ''),
         S('uds', 'req', 'loadUserByUsername()', '없는 이메일이면 여기서 <code>UsernameNotFoundException</code>이 납니다.'),
         S('dbL', 'req', 'selectByEmail', ''),
         S('uds', 'ok', 'CustomUserDetails 반환', '회원은 찾았습니다.'),
-        S('filter', 'fail', 'matches() 실패', '<code>BadCredentialsException</code>. 없는 이메일도 같은 실패로 바꿔서, 공격자가 어느 쪽이 틀렸는지 알 수 없게 합니다.'),
-        S('browser', 'res', '302 → /login?error', '기본 로그인 화면이 오류 문구를 보여 줍니다.')
+        S('filter', 'fail', 'matches() 실패', '<code>BadCredentialsException</code>. 없는 이메일도 같은 실패로 바꿔서, 어느 쪽이 틀렸는지 알려 주지 않습니다.'),
+        S('browser', 'res', '302 → /member/login?error', '<code>failureUrl("/member/login?error")</code>로 보냅니다.'),
+        S('ctrl', 'req', 'MemberController.loginForm(error, model)', '<code>?error</code>처럼 값 없이 붙으면 <code>error</code>는 null이 아니라 빈 문자열이라 문구가 담깁니다.', 'if (error != null) {\n    model.addAttribute("error", "이메일 또는 비밀번호가 틀렸습니다.");\n}\nreturn "member/login";'),
+        S('view', 'res', 'login.jsp', '<code>&lt;c:if test="${not empty error}"&gt;</code>가 빨간 문구를 보여 줍니다.'),
+        S('browser', 'res', '200 로그인 화면 + 문구', '')
       ]},
-      { name: '로그인 상태로 글쓰기 화면', req: 'GET /review/write', result: '200 글쓰기 화면', good: true, steps: [
-        S('browser', 'req', '글쓰기 화면 요청', '로그인 때 받은 JSESSIONID 쿠키와 함께 요청합니다.'),
-        S('filter', 'req', 'SecurityFilterChain 진입', ''),
+      { name: '로그인 상태로 글 저장', req: 'POST /review/write', result: '302 → /review/{rno}', good: true, steps: [
+        S('browser', 'req', '글쓰기 폼 제출', '로그인 때 받은 JSESSIONID 쿠키와 함께 POST 합니다.'),
+        S('filter', 'req', 'SecurityFilterChain 진입', 'CSRF를 꺼 두어서 토큰 검사 없이 지나갑니다.'),
         S('session', 'ok', 'SecurityContextHolderFilter', '세션에서 SecurityContext를 꺼내 이 요청 동안 <code>SecurityContextHolder</code>에 둡니다.'),
-        S('filter', 'ok', 'AuthorizationFilter 통과', '로그인 계정은 <code>ROLE_ADMIN</code>이지만 <code>RoleHierarchy</code>(ADMIN → USER) 덕분에 <code>hasRole("USER")</code>를 통과합니다.', 'RoleHierarchyImpl.withDefaultRolePrefix()\n    .role("ADMIN").implies("USER").build();'),
+        S('filter', 'ok', 'AuthorizationFilter 통과', '로그인 계정이 <code>ROLE_ADMIN</code>이어도 <code>RoleHierarchy</code>(ADMIN → USER) 덕분에 <code>hasRole("USER")</code>를 통과합니다.', 'RoleHierarchyImpl.withDefaultRolePrefix()\n    .role("ADMIN").implies("USER").build();'),
         S('ds', 'req', '실행 체인: Logging만', '<code>LoginCheckInterceptor</code>는 등록하지 않습니다. 로그인 검사는 Security가 합니다.'),
         S('ic', 'ok', 'LoggingInterceptor.preHandle()', ''),
-        S('ctrl', 'req', 'reviewForm()', '<code>return "review/write";</code>'),
-        S('view', 'res', 'review/write.jsp 렌더링', ''),
+        S('ctrl', 'ok', 'writeReview(): @AuthenticationPrincipal', 'Spring이 SecurityContext의 principal(<code>CustomUserDetails</code>)을 파라미터로 넣어 줍니다. 세션에서 직접 꺼내지 않습니다. URL 규칙이 이미 막았으니 null 검사도 없습니다.', '@AuthenticationPrincipal CustomUserDetails loginUser\nint mno = loginUser.getMember().getMno();\nreview.setMno(mno);'),
+        S('svc', 'req', 'ReviewService.writeReview()', ''),
+        S('dbR', 'ok', 'review insert', ''),
+        S('ctrl', 'ok', 'redirect:/review/{rno}', ''),
         S('ic', 'res', 'afterCompletion()', ''),
-        S('browser', 'res', '200 글쓰기 화면', '')
+        S('browser', 'res', '302 → /review/{rno}', '')
+      ]},
+      { name: '메인 화면 (sec 태그)', req: 'GET /', result: '200 메인 화면', good: true, steps: [
+        S('browser', 'req', '메인 화면 요청', ''),
+        S('filter', 'req', 'SecurityFilterChain', '<code>anyRequest().permitAll()</code>이라 누구나 통과합니다.'),
+        S('session', 'ok', 'SecurityContextHolderFilter', '로그인했다면 SecurityContext를, 아니면 익명 사용자를 둡니다. JSP도 이 정보를 씁니다.'),
+        S('ds', 'req', 'addViewControllers("/")', 'Controller 메서드 없이 <code>WebConfig</code>에 등록한 뷰 이름 <code>index</code>로 갑니다.'),
+        S('view', 'ok', 'index.jsp의 sec 태그', '세션 <code>loginUser</code> 대신 sec 태그로 로그인 여부와 이름을 확인합니다. principal이 <code>CustomUserDetails</code>라서 <code>principal.member.name</code>으로 Member까지 들어갑니다.', '<sec:authorize access="!isAuthenticated()"> 로그인·회원가입 링크 </sec:authorize>\n<sec:authorize access="isAuthenticated()">\n    <sec:authentication property="principal.member.name" var="name"/>\n    ${name}님 환영합니다 + 로그아웃 버튼\n</sec:authorize>'),
+        S('browser', 'res', '200 메인 화면', '로그인 전 principal은 문자열 <code>"anonymousUser"</code>라, <code>principal.member</code>는 <code>isAuthenticated()</code> 안에서만 꺼냅니다.')
+      ]},
+      { name: 'Remember-Me 자동 로그인', req: 'GET /review/write', result: '200 글쓰기 화면', good: true, steps: [
+        S('browser', 'req', '브라우저를 닫았다 다시 열고 요청', 'JSESSIONID는 브라우저를 닫을 때 사라졌습니다. 로그인할 때 체크해서 받은 <code>remember-me</code> 쿠키(유효 60초)만 남아 있습니다.', 'http.rememberMe(customizer -> customizer.tokenValiditySeconds(60));'),
+        S('filter', 'req', 'SecurityFilterChain 진입', ''),
+        S('session', 'fail', 'SecurityContextHolderFilter', '새 세션이라 저장된 SecurityContext가 없습니다.'),
+        S('filter', 'req', 'RememberMeAuthenticationFilter', '아직 인증이 없고 <code>remember-me</code> 쿠키가 있으니 쿠키를 풀어 이메일과 만료 시각을 읽습니다.'),
+        S('uds', 'req', 'loadUserByUsername(쿠키 속 이메일)', '쿠키에는 비밀번호가 없어서 회원을 다시 조회합니다. <code>getUsername()</code>이 이메일이어야 하는 이유입니다.'),
+        S('dbL', 'req', 'selectByEmail', ''),
+        S('filter', 'ok', '쿠키 서명 확인 → 자동 로그인', '쿠키의 서명이 맞고 만료 전이면 인증된 것으로 보고 SecurityContext를 채웁니다. 만료됐으면 쿠키를 지우고 익명으로 진행합니다(→ 로그인 화면).'),
+        S('session', 'ok', 'SecurityContext 저장', '새 세션에 저장해서 다음 요청부터는 세션으로 인증됩니다.'),
+        S('filter', 'ok', 'AuthorizationFilter 통과', '<code>hasRole("USER")</code> 통과'),
+        S('ds', 'req', 'DispatcherServlet', ''),
+        S('ctrl', 'req', 'reviewForm()', ''),
+        S('view', 'res', 'review/write.jsp', ''),
+        S('browser', 'res', '200 글쓰기 화면', '로그인 화면 없이 바로 열립니다.')
       ]},
       { name: '로그인했지만 권한 없음', req: 'GET /review/write', result: '403 error/403.jsp', good: false, steps: [
         S('browser', 'req', '글쓰기 화면 요청', '로그인은 했지만 <code>getAuthorities()</code>가 <code>ROLE_USER</code>(또는 ADMIN)를 주지 않는 계정입니다.'),
@@ -501,13 +587,13 @@ return new CustomUserDetails(member);</code></pre>
         S('filter', 'fail', 'ExceptionTranslationFilter → 403', '이미 로그인한 사용자라 로그인 화면으로 보내지 않고 AccessDeniedHandler가 <code>response.sendError(403)</code>을 부릅니다.'),
         S('ds', 'req', 'Tomcat이 /error로 forward', 'sendError를 받은 Tomcat이 에러 페이지 주소 <code>/error</code>로 다시 요청합니다. Boot의 <code>BasicErrorController</code>가 받습니다.'),
         S('view', 'res', 'error/403.jsp', '상태 코드 403에 맞는 파일을 고릅니다. <code>MvcExceptionHandler</code>(Controller가 던진 예외 처리)는 거치지 않아서 <code>msg</code>는 비어 있습니다.'),
-        S('browser', 'res', '403 접근 권한 없음', '')
+        S('browser', 'res', '403 접근 권한 없음', '메서드 보안(<code>@Secured</code>, <code>@PreAuthorize</code>)에 걸려도 결과는 403입니다. 차이는 막는 위치(URL 규칙 = 필터, 메서드 보안 = 메서드 호출 직전)입니다.')
       ]},
-      { name: '로그아웃', req: 'POST /logout', result: '302 → /login?logout', good: true, steps: [
-        S('browser', 'req', '기본 /logout 화면의 버튼', '<code>logout(Customizer.withDefaults())</code>. CSRF 보호 때문에 로그아웃도 토큰이 담긴 POST여야 합니다.'),
-        S('filter', 'ok', 'LogoutFilter', 'POST /logout을 가로챕니다. 로그아웃 Controller는 없습니다.'),
-        S('session', 'ok', '세션 무효화', '세션을 버리고 SecurityContext도 비웁니다.'),
-        S('browser', 'res', '302 → /login?logout', '로그인 화면에 로그아웃되었다는 안내가 나옵니다.')
+      { name: '로그아웃', req: 'POST /member/logout', result: '302 → /', good: true, steps: [
+        S('browser', 'req', 'index.jsp의 로그아웃 버튼', '<code>&lt;form action="${root}/member/logout" method="post"&gt;</code>'),
+        S('filter', 'ok', 'LogoutFilter', '<code>logoutUrl("/member/logout")</code>이라 이 필터가 가로챕니다. 그래서 <code>MemberController</code>에 로그아웃 메서드가 없습니다.', 'session.invalidate()  →  invalidateHttpSession(true)\nreturn "redirect:/"  →  logoutSuccessUrl("/")'),
+        S('session', 'ok', '세션 무효화', '세션을 버리고 SecurityContext도 비웁니다. <code>remember-me</code> 쿠키도 지웁니다.'),
+        S('browser', 'res', '302 → /', '메인 화면에 로그인 링크가 다시 보입니다.')
       ]}
     ]
   };

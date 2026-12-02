@@ -371,15 +371,84 @@ M10의 `/api/v1/reviews`를 **세션 대신 토큰**으로 인증한다. 화면(
 
 ---
 
-### ⏸️ 보류: Spring AI · JWT 심화 (교안 대기)
-- **Spring AI** (샘플 **FW_14**): Notion에 교안이 아직 없다 (2026-11-24 확인). 교안이 올라오면 M14~으로 만든다. 연결점: 리뷰 요약·추천 (SSAFY GMS 키 필요)
-- **JWT 심화** (샘플 FW_13 TODO 08~17): refresh token DB 저장·`/api/v1/auth/refresh` 재발급·로그아웃, Swagger에 JWT 붙이기, GitHub OAuth2 소셜 로그인 → JWT 교안은 TODO 07까지라 다루지 않는다. 교안이 추가되면 M13 뒤에 붙인다
+### M14. JWT 심화: Refresh Token · Swagger 토큰 🔍 · 약 2~3시간
+교안: Notion **JWT 심화 - Refresh Token 활용**, **JWT 심화 - Swagger에 토큰 설정** (2026-12-02 추가) · 샘플: **FW_13** (TODO 08~12: `JWTAuthenticationFilter`, `JWTController`, `RestExceptionHandler`, `SwaggerConfig`)
+
+M13의 access token만으로는 ① 도둑맞으면 만료까지 막을 수 없고 ② 짧게 잡으면 자주 다시 로그인해야 한다. **access는 짧게, refresh는 길게 + DB에 저장**해서 서버가 취소할 수 있게 만든다. 그리고 JWT가 붙은 API를 Swagger로 다시 테스트할 수 있게 한다.
+
+**14-1. 개념 (Refresh 교안 1~3·5장)** 👀
+- [ ] access(짧게·모든 요청·서버 저장 ❌) vs refresh(길게·재발급/로그아웃에만·**DB 저장 ⭕**) — "완전한 stateless를 조금 포기하고 취소 권한을 얻는 거래"
+- [ ] 재발급 요청은 `Authorization`이 아니라 **`Refresh-Token` 헤더**만 보내는 이유 (만료된 access를 실으면 `JWTVerificationFilter`에서 401로 끝남)
+- [ ] Rotation: 재발급 때 refresh도 새로 주고 DB 교체 → 옛 refresh는 무효
+- [ ] ⚠️ 로그아웃해도 이미 나간 access는 만료까지 통한다 (그래서 access를 짧게. 블랙리스트는 "이런 게 있다"만)
+
+**14-2. refresh 저장 (TODO 08)** 🔍
+- [ ] `member`에 `refresh` 컬럼(`VARCHAR`, NULL 허용) `ALTER` + `schema.sql`·`Member` DTO 반영
+- [ ] `MemberDao.updateRefresh(email, refresh)` + `member.xml`
+- [ ] `JWTAuthenticationFilter` 성공 처리에서 refresh 발급 → DB 저장 → 응답 JSON에 `accessToken`·`refreshToken` 둘 다
+
+**14-3. 재발급·로그아웃 API (TODO 09~11)** 🔍
+- [ ] `security/controller/JWTController` (`/api/v1/auth`): `POST /refresh` — `Refresh-Token` 헤더 → `JWTUtil.getClaims`로 검증 → DB 값과 같은지 → 새 access + 새 refresh, DB 교체 / 다르면 `JwtException`
+- [ ] `POST /logout` — DB 값과 같으면 refresh를 `null`로
+- [ ] `APISecurityConfig`: `/api/v1/auth/**` `permitAll` 확인
+- [ ] `RestExceptionHandler`에 `JwtException` → **401** 핸들러 (👀 Controller에서 던진 예외라 Advice가 받는다 ↔ 필터 예외는 `SecurityExceptionHandlingFilter`. M8·M13과 연결)
+- [ ] 테스트: 로그인 → refresh로 재발급 200 / 같은 refresh 재사용(교체 후) 401 / 로그아웃 후 재발급 401
+
+**14-4. Swagger에 토큰 (TODO 12, Swagger 교안 전체)** 🔍 짧게
+- [ ] `JWTController`에 **가짜 `dummyLogin()`** (`POST /api/v1/auth/login`, `@RequestParam(defaultValue = 테스트 계정)`) → 👀 본문이 절대 실행되지 않는 이유 (필터가 먼저 응답)
+- [ ] `SwaggerConfig`: `@SecurityScheme(name = "BearerAuth", type = HTTP, scheme = "bearer", bearerFormat = "JWT")` + `@OpenAPIDefinition(security = @SecurityRequirement(name = "BearerAuth"))` → **두 `name`이 같아야** 헤더가 붙는다
+- [ ] Swagger 그룹에 `/api/v1/auth/**` 포함 확인 (M10 `pathsToMatch`)
+- [ ] 확인: Swagger에서 login Execute → 토큰 복사 → **Authorize** → 리뷰 작성 201. (선택) `springdoc.swagger-ui.persist-authorization=true`
+
+**셀프 체크**: 두 교안의 ✍️ (refresh를 DB에 두는 이유 / `/refresh`에 만료 access를 같이 보내면? / 로그아웃 직후 훔친 access는? / `dummyLogin` 본문이 안 도는 이유 / Authorize했는데 헤더가 안 붙으면?)
+
+**✅ 완료 기준**: 로그인 응답에 access·refresh 둘 다 오고 refresh가 DB에 저장된다. `/api/v1/auth/refresh`로 재발급(옛 refresh는 거절), `/logout` 후 재발급 401. Swagger에서 Authorize로 보호된 API 호출 성공. 전체 테스트 통과.
+
+---
+
+### M15. OAuth2: GitHub 소셜 로그인 🔍 · 약 3~4시간
+교안: Notion **JWT 심화 - OAuth2 (GitHub 소셜 로그인)** (2026-12-02 추가) · 샘플: **FW_13** (TODO 13~17: `OAuth2SecurityConfig`, `CustomOAuth2UserService`, `OAuth2LoginSuccessHandler`·`FailureHandler`, `GithubUserInfo`, `JWTController.social-link`)
+
+비밀번호는 GitHub이 확인하고, 우리 서버는 "이 GitHub 계정이 우리 회원 누구와 연결돼 있나"만 보고 **M13·M14와 똑같이 JWT를 발급**한다.
+
+> ⚠️ **준비물 (교육생이 직접)**: GitHub `Settings > Developer settings > OAuth Apps`에서 앱 등록 → Homepage `http://localhost:8080`, Callback `http://localhost:8080/login/oauth2/code/github` → **client-id / client-secret** 발급. secret은 코드·`application.properties`에 적지 않고 **환경 변수**(`GITHUB_CLIENT_SECRET`)로 (STS `Run Configurations > Environment`). 커밋 금지
+
+**15-1. 개념 (교안 1~3·6장)** 👀
+- [ ] OAuth2 = 권한 위임. Resource Owner(사용자) / **Client(우리 서버)** / Authorization Server(github.com) / Resource Server(api.github.com), `scope` = 허락 범위 (발레파킹 비유)
+- [ ] Spring이 자동으로 하는 것(로그인 페이지 redirect, 인가 코드 → 토큰 교환, 사용자 정보 조회) vs 우리가 하는 것(GitHub 사용자 ↔ 우리 회원 연결, JWT 발급, 프론트 전달)
+- [ ] 토큰을 `?쿼리`가 아니라 **`#해시`** 로 넘기는 이유 (서버 로그·Referer에 안 남음)
+
+**15-2. 설정 (TODO 13)** 🔍
+- [ ] 의존성 `spring-boot-starter-oauth2-client` + properties(`client-id`·`client-secret`은 `${환경변수}`, `scope=read:user,user:email`)
+- [ ] `member`에 `oauth_provider`·`oauth_id` 컬럼 + `Member` DTO + `MemberDao.selectByOauth`·`updateOauthInfo` + `member.xml`
+- [ ] `security/config/OAuth2SecurityConfig`: **`@Order(0)`** + `securityMatcher("/login/oauth2/**", "/oauth2/**")`, `permitAll`, `oauth2Login(...)`에 userService·successHandler·failureHandler 연결 → 👀 체인 3개(OAuth2 0 → API 1 → 화면 2) "요청 하나는 체인 하나만"
+
+**15-3. 사용자 연결 (TODO 14·15)** 🔍
+- [ ] `CustomUserDetails`가 **`OAuth2User`도 구현** (`attributes` 필드, `getAttributes()`·`getName()`) → 👀 로그인 방식이 달라도 뒤 코드는 한 타입
+- [ ] `security/dto/OAuth2UserInfo`(인터페이스) + `GithubUserInfo`(Map에서 id·email·name, name 없으면 `login`)
+- [ ] `security/service/CustomOAuth2UserService extends DefaultOAuth2UserService`: `loadUser()` → `super.loadUser` → `GithubUserInfo` → `selectByOauth` → 있으면 그 회원 / 없으면 **GUEST** 임시 `Member`(DB 저장 안 함) → `CustomUserDetails`
+- [ ] `OAuth2LoginSuccessHandler`: role이 USER면 access·refresh 발급(refresh DB 저장) → `/#accessToken=..&refreshToken=..` / GUEST면 `/#socialLinkNeeded=true&provider=..&providerId=..`
+- [ ] `OAuth2LoginFailureHandler`: `/#socialError=` (URL 인코딩)
+
+**15-4. 계정 연동 (TODO 16·17)** 🔍
+- [ ] `JWTController` `POST /api/v1/auth/social-link`: **Bearer access(일반 로그인)** + provider·providerId → `updateOauthInfo` → 👀 access가 필요한 이유("누구에게" 붙일지)
+- [ ] 👀 + 선택 🔍 프론트: `static/api-test.html`(M13)에 "GitHub 로그인" 링크(`/oauth2/authorization/github`), `location.hash` 읽어 토큰 저장 후 `history.replaceState`로 주소창 정리, `socialLinkNeeded`면 연동 확인 → `social-link` 호출
+
+**셀프 체크**: 교안 ✍️ (Client는 누구? / GitHub 로그인 성공인데 JWT가 안 나오는 경우 / `CustomUserDetails`가 `OAuth2User`도 구현하는 이유 / `#`로 넘기는 이유) + "client-secret을 환경 변수로 받는 이유"
+
+**✅ 완료 기준**: 연동 안 된 GitHub 계정 → `#socialLinkNeeded` → 일반 로그인 상태에서 연동 → 다음부터 GitHub 로그인만으로 access·refresh 발급. secret은 저장소에 없다. 전체 테스트 통과.
+
+---
+
+### ⏸️ 보류: Spring AI (교안 대기)
+- **Spring AI** (샘플 **FW_14**): Notion에 교안이 아직 없다 (2026-11-24 확인, 2026-12-02 재확인). 교안이 올라오면 M16~으로 만든다. 연결점: 리뷰 요약·추천 (SSAFY GMS 키 필요)
+- ~~JWT 심화~~ → 2026-12-02 교안 3개 추가로 **M14(Refresh·Swagger)·M15(OAuth2)** 로 편성
 
 ---
 
 ## 범위 밖 (큰 그림만)
 
-Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configuration 직접 만들기, Filter 구현, REQUIRED 외의 전파 속성·isolation, `@Async`·`@Cacheable`, Resilience(`@ConcurrencyLimit`, `@Retryable`), Base64·Ajax 업로드, 페이징, Filter 직접 구현(FW_09 `filter/`), Ajax 화면(교안 TODO 03, 👀), Security의 JDBC 방식(`JdbcUserDetailsManager`)·CSRF 켜고 토큰 처리·Security 필터 상세(Part B 2장), Spring AI·JWT 심화(refresh 재발급·OAuth2, 교안 대기 → 위 ⏸️)
+Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configuration 직접 만들기, Filter 구현, REQUIRED 외의 전파 속성·isolation, `@Async`·`@Cacheable`, Resilience(`@ConcurrencyLimit`, `@Retryable`), Base64·Ajax 업로드, 페이징, Filter 직접 구현(FW_09 `filter/`), Ajax 화면(교안 TODO 03, 👀), Security의 JDBC 방식(`JdbcUserDetailsManager`)·CSRF 켜고 토큰 처리·Security 필터 상세(Part B 2장), Spring AI(교안 대기 → 위 ⏸️), JWT 블랙리스트(즉시 차단)·Naver·Kakao provider 직접 등록
 
 ## 의도적으로 단순화한 것
 
@@ -427,3 +496,4 @@ Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configur
 | 2026-11-30 | **M10 완료** | 10-3 `SwaggerConfig` `@Bean` 누락 수정(그룹 확인), `@Tag`·`@Operation`·`@Schema`(교육생 요청으로 튜터 작성, Tag name은 교육생). 10-4 CORS: `localhost`↔`127.0.0.1` fetch로 에러 재현, DELETE preflight 실험(OPTIONS만, "처리 대상" 로그 없음), `addCorsMappings` 교육생 작성(수정 없음) → GET 배열·DELETE 401. 10-5 `EtcRestController.bingImage()` RestClient proxy(본문은 교육생 요청으로 튜터), `etcApi()` 그룹 교육생, 👀 HTTP Interface. 셀프 체크 ⭕1 △2 ❌2(REST 삭제 URL·204, `@Schema` REQUIRED는 검증 아님). 질문: `@Bean` 전엔 기본 문서, SOP는 브라우저 규칙, 서버 코드는 실행됨(읽기만 막음), proxy와 쿠키(신분) 보안 차이. 교육생 요청: 지난 마일스톤을 안다고 가정하지 말고 설명. Notion 업로드는 학습 정리 스레드 담당. **다음: M11 Spring Security** |
 | 2026-12-01 | **M11 완료** | 11-1 개념(인증·인가, Filter, 인증 흐름, 302/403). 11-2 의존성(artifactId 오타 2번 → `spring-security-taglibs`, 빌드 실패 시 ClassNotFoundException), 의존성만으로 전부 막힘 = Boot 자동 구성. 11-3 `security.config.SecurityConfig`(`PasswordEncoder` delegating, `RoleHierarchy` ADMIN→USER), devtools 세션 복원 관찰. 11-4 `InMemoryUserDetailsManager`(user@/admin@matzip.com) + `UserDetailsServiceTest`(튜터). 11-5 `securityFilterChain`(write·edit·delete `hasRole("USER")`, 나머지 permitAll, formLogin·logout) → 로그인 후 `/member/login` = 문지기 2명. 11-6 `LoginCheckInterceptor` 등록 주석 처리. 11-7 `SecurityConfigTest` 4개(튜터) — Boot 4는 `spring-boot-starter-security-test` 필요(튜터 안내 실수 정정), `@WebMvcTest` 16개 실패 → `addFilters = false`(M12에서 제거), 역할 끝난 테스트 1개 삭제 → 전체 통과. 셀프 체크 ⭕2 △2 ❌1. 질문: CSRF·GET만 되나, 예외 핸들러 위치·전파·postHandle, 403.jsp 자동 매핑, 로그인 정보 저장 위치. Notion은 학습 정리 스레드. **다음: M12** |
 | 2026-12-02 | **M12 완료** (12-01 시작) | 12-1 `member.role`(ALTER, ADMIN = wook@matzip.com), `MemberDao.selectAll·updatePassword`(`;` 버그), `PasswordEncodingTest`(튜터, 각자 평문 encode·건너뛰기·@Transactional 없음), `signUp` encode. 12-2 `CustomUserDetails`(getUsername=email, `!role.isEmpty()`), `CustomUserDetailsService`(final 누락 → NPE → "failed internally"를 교육생이 직접 찾음), InMemory 빈 주석, `UserDetailsServiceTest` DB 기준(튜터). 12-3 csrf disable, formLogin(loginPage `/` 누락)·logout을 `/member/*`로, MemberController POST login·logout 제거, `login()` → UnsupportedOperationException. 12-4 `@AuthenticationPrincipal` 7곳, index·detail.jsp sec 태그(access 뒤바뀜·authentication을 감싸는 태그로 씀 수정), 테스트 `loginAs`(TestSecurityContextHolder, `user()`는 Filter 없으면 안 됨 — 튜터 안내 정정), addFilters=false 유지. 12-5 Remember-Me 60초. 12-6 메서드 보안 설명(@Secured는 ROLE_ 전체). 셀프 체크 ⭕0 △3 ❌1. 질문: CSRF·쿠키 범위·GET 공격, 롤백 안 하는 테스트, 암호문 로그, @RequiredArgsConstructor 생성자, 403.jsp. Notion은 학습 정리 스레드. **다음: M13 JWT** |
+| 2026-12-02 | 계획 추가 (3차) | Notion에 **JWT 심화 교안 3개**(Refresh Token 활용, Swagger에 토큰 설정, OAuth2 GitHub 소셜 로그인) 추가 + FW_13 TODO 08~17 확인 → ⏸️에서 꺼내 **M14 JWT 심화: Refresh·Swagger 토큰**(refresh 컬럼·`JWTController` `/refresh`·`/logout`·`JwtException` 401·`dummyLogin`·`@SecurityScheme`, TODO 08~12), **M15 OAuth2 GitHub 소셜 로그인**(`@Order(0)` 체인·`CustomOAuth2UserService`·GUEST·Success/FailureHandler·`social-link`·client-secret 환경 변수, TODO 13~17) 편성. 보류는 Spring AI만. 순서: M13 → M14 → M15 |
