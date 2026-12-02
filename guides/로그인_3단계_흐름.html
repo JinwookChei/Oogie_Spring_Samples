@@ -1,0 +1,687 @@
+<title>맛집 노트 로그인 흐름 3단계</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* 레이아웃: 위 = 단계 탭 + 시나리오, 왼쪽 = 요청이 지나가는 구성 요소 지도(SVG), 오른쪽 = 단계 설명, 아래 = 핵심 코드 · 비교표 */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #18202a;
+  --muted: #5b6673;
+  --line: #d2d9e0;
+  --req: #2c6e5c;      /* 요청이 들어가는 길 */
+  --ok: #2b5ea8;       /* 통과 · 저장 성공 */
+  --fail: #c0470f;     /* 막힘 · 실패 */
+  --res: #6b4fa3;      /* 응답이 나가는 길 */
+  --req-soft: #e3efea;
+  --ok-soft: #e3ebf7;
+  --fail-soft: #fbe9df;
+  --res-soft: #ece6f6;
+  --code-bg: #eef1f4;
+  --dim: #b9c1ca;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "D2Coding", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151a; --surface: #1a2028; --ink: #e3e8ee; --muted: #97a2ae; --line: #2e3741;
+    --req: #6cc4a9; --ok: #82aef0; --fail: #f2925a; --res: #b99cf0;
+    --req-soft: #1c302a; --ok-soft: #1d2a3e; --fail-soft: #3a2519; --res-soft: #2a2140;
+    --code-bg: #222a33; --dim: #4a5561;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151a; --surface: #1a2028; --ink: #e3e8ee; --muted: #97a2ae; --line: #2e3741;
+  --req: #6cc4a9; --ok: #82aef0; --fail: #f2925a; --res: #b99cf0;
+  --req-soft: #1c302a; --ok-soft: #1d2a3e; --fail-soft: #3a2519; --res-soft: #2a2140;
+  --code-bg: #222a33; --dim: #4a5561;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.65 var(--font-body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 26px; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.15rem; margin: 0; text-wrap: balance; }
+h3 { font-size: 1rem; margin: 0; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: .86em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font: .8rem/1.55 var(--font-mono); }
+pre code { background: none; padding: 0; font-size: inherit; }
+.lede { color: var(--muted); max-width: 72ch; }
+header { display: grid; gap: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: .85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
+
+/* 단계 탭 · 시나리오 */
+.picker { display: grid; gap: 12px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab { font: 500 .95rem var(--font-body); padding: 8px 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; }
+.tab small { color: var(--muted); font-size: .78rem; }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tab[aria-selected="true"] small { color: var(--bg); opacity: .75; }
+.stage-sum { color: var(--muted); max-width: 90ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: flex; flex-direction: column; text-align: left; font: .9rem var(--font-body); padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; cursor: pointer; gap: 2px; }
+.chip .req { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); }
+.chip[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+button:focus-visible, .steps li:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+
+/* 지도 + 설명 */
+.stage { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.map { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow-x: auto; }
+.map svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.node rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; transition: stroke .2s, fill .2s; }
+.node .t { fill: var(--ink); font: 600 13px var(--font-body); }
+.node .s { fill: var(--muted); font: 11px var(--font-mono); }
+.node.dim rect { stroke-dasharray: 4 4; fill: var(--bg); }
+.node.dim .t, .node.dim .s { fill: var(--dim); }
+.node.active rect { stroke: var(--cur, var(--req)); stroke-width: 3; fill: var(--cur-soft, var(--req-soft)); }
+.zone { fill: none; stroke: var(--line); stroke-dasharray: 2 5; }
+.zone-label { fill: var(--muted); font: 11px var(--font-body); letter-spacing: .04em; }
+.guide { stroke: var(--line); stroke-width: 1.5; fill: none; }
+.trail line { stroke-width: 3; stroke-linecap: round; opacity: .55; }
+#dot circle { stroke: var(--surface); stroke-width: 3; }
+.k-req { stroke: var(--req); fill: var(--req); }
+.k-ok { stroke: var(--ok); fill: var(--ok); }
+.k-fail { stroke: var(--fail); fill: var(--fail); }
+.k-res { stroke: var(--res); fill: var(--res); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.reqline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.reqline .mono { font-size: .85rem; font-weight: 500; }
+.badge { font: 500 .78rem var(--font-mono); padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.b-ok { background: var(--ok-soft); color: var(--ok); }
+.b-fail { background: var(--fail-soft); color: var(--fail); }
+.now { display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: var(--cur-soft, var(--req-soft)); }
+.now .where { font: 500 .78rem var(--font-mono); color: var(--cur, var(--req)); letter-spacing: .03em; }
+.now h3 { font-size: 1.05rem; }
+.now p { font-size: .92rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.controls button { font: 500 .88rem var(--font-body); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.controls button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.controls .count { margin-left: auto; align-self: center; color: var(--muted); font: .82rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: .86rem; max-height: 330px; overflow-y: auto; }
+.steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.steps li .n { font: 500 .75rem var(--font-mono); text-align: right; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.steps li.done { color: var(--ink); }
+.steps li.cur { background: var(--code-bg); color: var(--ink); font-weight: 500; }
+.steps li .w { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); font-weight: 400; }
+
+/* 아래 섹션들 */
+section.block { display: grid; gap: 14px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 960px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card .eyebrow { font: 500 .75rem var(--font-mono); color: var(--muted); letter-spacing: .05em; }
+.card ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: .9rem; }
+.card .file { font: .74rem var(--font-mono); color: var(--muted); }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .88rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+thead th { font-size: .82rem; color: var(--muted); font-weight: 500; background: var(--code-bg); }
+tbody th { font-weight: 500; white-space: nowrap; color: var(--muted); }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+.why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 800px) { .why { grid-template-columns: minmax(0, 1fr); } }
+.why .card h3 { font-size: 1rem; }
+.why .card p { font-size: .92rem; }
+.note { border: 1px dashed var(--fail); background: var(--fail-soft); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; font-size: .92rem; }
+.note h3 { color: var(--fail); }
+.note ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+footer { color: var(--muted); font-size: .82rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>맛집 노트 로그인 흐름 3단계</h1>
+    <p class="lede">같은 "로그인해야 글을 쓸 수 있다"는 규칙을 맛집 노트는 세 번 다르게 구현했습니다. 단계와 시나리오를 고르고 ▶ 재생을 누르면, 요청 하나가 어떤 구성 요소를 지나가고 어디서 막히는지 점이 따라갑니다.</p>
+    <div class="legend" aria-label="선 색 범례">
+      <span><i style="background:var(--req)"></i>요청이 들어가는 길</span>
+      <span><i style="background:var(--ok)"></i>통과 · 저장 성공</span>
+      <span><i style="background:var(--fail)"></i>막힘 · 실패</span>
+      <span><i style="background:var(--res)"></i>응답이 나가는 길</span>
+    </div>
+  </header>
+
+  <div class="picker">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <p class="stage-sum" id="stageSum"></p>
+    <div class="chips" id="chips" aria-label="시나리오"></div>
+  </div>
+
+  <div class="stage">
+    <div class="map">
+      <svg id="map" viewBox="0 0 860 430" role="img" aria-label="요청이 지나가는 구성 요소 지도">
+        <rect class="zone" x="140" y="20" width="710" height="180" rx="14"></rect>
+        <text class="zone-label" x="152" y="38">서버 (Tomcat + Spring)</text>
+        <path class="guide" d="M134 100 H156 M274 100 H296 M414 100 H436 M554 100 H576 M694 100 H716"></path>
+        <g id="trail" class="trail"></g>
+        <g id="nodes"></g>
+        <g id="dot" transform="translate(75 100)"><circle r="9" class="k-req"></circle></g>
+      </svg>
+    </div>
+
+    <div class="panel" aria-live="polite">
+      <div class="reqline">
+        <span class="mono" id="reqText"></span>
+        <span class="badge" id="resultBadge"></span>
+      </div>
+      <div class="now" id="now">
+        <span class="where" id="nowWhere"></span>
+        <h3 id="nowTitle"></h3>
+        <p id="nowBody"></p>
+        <pre id="nowCode" hidden><code></code></pre>
+      </div>
+      <div class="controls">
+        <button type="button" id="btnReset">처음</button>
+        <button type="button" id="btnPrev">◀ 이전</button>
+        <button type="button" id="btnPlay" class="primary">▶ 재생</button>
+        <button type="button" id="btnNext">다음 ▶</button>
+        <span class="count" id="count"></span>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </div>
+  </div>
+
+  <section class="block">
+    <h2>단계별 핵심 코드</h2>
+    <div class="cards">
+      <article class="card">
+        <span class="eyebrow">① 세션 직접 · M2~M5</span>
+        <h3>Controller가 로그인도, 검사도 직접 한다</h3>
+        <ul>
+          <li>로그인: <code>MemberController.login()</code> → <code>MemberService.login()</code>이 <b>평문 equals</b>로 비교</li>
+          <li>저장: <code>session.setAttribute("loginUser", member)</code></li>
+          <li>검사: <code>ReviewController</code> 작성·수정·삭제 5곳에 같은 <code>if (loginUser == null)</code> 블록</li>
+          <li>로그아웃: <code>session.invalidate()</code></li>
+        </ul>
+        <span class="file">controller/MemberController.java</span>
+<pre><code>member = ms.login(email, password);
+// 실패하면 IllegalArgumentException → catch → member/login
+session.setAttribute("loginUser", member);
+return "redirect:/";</code></pre>
+        <span class="file">controller/ReviewController.java (5곳 복사)</span>
+<pre><code>Member loginUser = (Member) session.getAttribute("loginUser");
+if (loginUser == null) {
+    return "redirect:/member/login";
+}</code></pre>
+      </article>
+
+      <article class="card">
+        <span class="eyebrow">② Interceptor · M6, M9</span>
+        <h3>검사만 Controller 앞 검문소로 옮긴다</h3>
+        <ul>
+          <li>로그인·저장·로그아웃은 ①과 똑같다</li>
+          <li>검사: <code>LoginCheckInterceptor.preHandle()</code> 한 곳</li>
+          <li>대상: <code>WebConfig.addInterceptors()</code>의 <code>addPathPatterns</code> 세 경로</li>
+          <li>순서: <code>LoggingInterceptor</code> <code>order(0)</code> → LoginCheck <code>order(1)</code></li>
+          <li>Controller는 <code>if</code> 없이 <code>loginUser</code>를 mno용으로만 꺼낸다</li>
+        </ul>
+        <span class="file">config/LoginCheckInterceptor.java</span>
+<pre><code>HttpSession session = request.getSession(false);
+if (session == null || session.getAttribute("loginUser") == null) {
+    response.sendRedirect(request.getContextPath() + "/member/login");
+    return false;   // Controller 실행 안 함
+}
+return true;</code></pre>
+        <span class="file">config/WebConfig.java</span>
+<pre><code>registry.addInterceptor(loginCheckerInterceptor).addPathPatterns(
+    "/review/write", "/review/*/edit", "/review/*/delete").order(1);</code></pre>
+      </article>
+
+      <article class="card">
+        <span class="eyebrow">③ Spring Security · M11~M12</span>
+        <h3>로그인 처리·검사·권한을 필터가 맡는다</h3>
+        <ul>
+          <li>검사: <code>SecurityConfig.securityFilterChain()</code>의 <code>hasRole("USER")</code></li>
+          <li>로그인: <code>formLogin</code> → <code>CustomUserDetailsService.loadUserByUsername()</code> → <code>CustomUserDetails</code></li>
+          <li>비밀번호: <code>passwordEncoder()</code>(bcrypt)의 <code>matches</code>를 Security가 호출</li>
+          <li>권한: <code>getAuthorities()</code> = <code>ROLE_</code> + role, <code>RoleHierarchy</code> ADMIN → USER</li>
+          <li>저장: 세션의 <code>SPRING_SECURITY_CONTEXT</code></li>
+        </ul>
+        <span class="file">security/config/SecurityConfig.java</span>
+<pre><code>http.authorizeHttpRequests(authorize -> authorize
+    .requestMatchers("/review/write", "/review/*/edit", "/review/*/delete")
+    .hasRole("USER")
+    .anyRequest().permitAll());
+http.formLogin(Customizer.withDefaults());
+http.logout(Customizer.withDefaults());</code></pre>
+        <span class="file">security/service/CustomUserDetailsService.java</span>
+<pre><code>Member member = memberDao.selectByEmail(username);
+if (member == null) {
+    throw new UsernameNotFoundException(username);
+}
+return new CustomUserDetails(member);</code></pre>
+      </article>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>세 단계 나란히 보기</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">항목</th><th scope="col">① 세션 직접</th><th scope="col">② Interceptor</th><th scope="col">③ Spring Security</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">로그인 검사 위치</th><td>각 Controller 메서드 안 (5곳)</td><td>DispatcherServlet이 Controller 직전에 부르는 <code>preHandle</code></td><td>DispatcherServlet <b>앞</b>의 Filter (<code>AuthorizationFilter</code>)</td></tr>
+          <tr><th scope="row">검사 대상 지정</th><td>코드에 if를 넣은 메서드</td><td><code>addPathPatterns(...)</code></td><td><code>requestMatchers(...).hasRole("USER")</code></td></tr>
+          <tr><th scope="row">로그인 처리</th><td colspan="2"><code>MemberController.login()</code> + <code>MemberService.login()</code> (우리가 작성)</td><td><code>UsernamePasswordAuthenticationFilter</code> (Security). 우리는 <code>loadUserByUsername</code>로 회원만 찾아 준다</td></tr>
+          <tr><th scope="row">비밀번호 비교</th><td colspan="2"><code>equals</code> (DB에 평문 저장)</td><td><code>PasswordEncoder.matches</code> (DB에 <code>{bcrypt}</code> 암호문)</td></tr>
+          <tr><th scope="row">로그인 정보 저장</th><td colspan="2">세션 속성 <code>loginUser</code> = <code>Member</code></td><td>세션 속성 <code>SPRING_SECURITY_CONTEXT</code> = <code>SecurityContext</code> → <code>CustomUserDetails</code> → <code>Member</code></td></tr>
+          <tr><th scope="row">막혔을 때 응답</th><td>Controller가 <code>redirect:/member/login</code></td><td><code>sendRedirect</code> + <code>return false</code>를 직접 작성</td><td>Security가 302 <code>/login</code> (원래 주소 기억), 권한 부족이면 403</td></tr>
+          <tr><th scope="row">권한(역할)</th><td colspan="2">없음 (로그인했나만 봄)</td><td><code>ROLE_USER</code>·<code>ROLE_ADMIN</code>, ADMIN이 USER를 포함</td></tr>
+          <tr><th scope="row">남는 약점</th><td>검사 중복, 하나 빠뜨리면 무방비</td><td>평문 비밀번호, 역할 없음, 로그인 처리·CSRF 등은 여전히 직접</td><td>설정을 배워야 함, 필터 단계 오류는 <code>@ControllerAdvice</code>가 못 받음</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>무엇이 왜 바뀌었나</h2>
+    <div class="why">
+      <article class="card">
+        <span class="eyebrow">① → ② · M6</span>
+        <h3>"검사"를 한 곳으로 모았다</h3>
+        <p>같은 <code>if (loginUser == null)</code>가 작성·수정·삭제 Controller 5곳에 복사돼 있었습니다. 새 기능에 하나만 빠뜨려도 그 주소는 무방비가 됩니다. 로그인 검사는 여러 Controller에 공통으로 걸치는 일(횡단 관심사)이라 Controller 앞 검문소인 Interceptor로 옮겼습니다.</p>
+        <p>바뀐 것은 <b>검사 위치뿐</b>입니다. 로그인 처리, <code>loginUser</code> 저장, 평문 비교는 그대로입니다. 막을 때 응답(<code>sendRedirect</code>)도 우리가 직접 만들어야 합니다. <code>preHandle</code>이 <code>false</code>만 돌려주면 빈 200 응답이 나갑니다.</p>
+      </article>
+      <article class="card">
+        <span class="eyebrow">② → ③ · M11, M12</span>
+        <h3>"로그인 자체"를 검증된 필터에 맡겼다</h3>
+        <p>Interceptor는 "로그인했나"만 봅니다. 비밀번호 암호화, 역할별 권한, 로그인 후 원래 주소로 돌려보내기, 세션 ID 교체, CSRF 방어는 모두 직접 짜야 했습니다. Spring Security는 이 일을 DispatcherServlet 앞 필터 묶음(<code>SecurityFilterChain</code>)에서 처리합니다.</p>
+        <p>우리 몫은 두 가지로 줄었습니다. <b>규칙</b>(<code>securityFilterChain</code>)과 <b>회원 찾는 법</b>(<code>CustomUserDetailsService</code>)입니다. 비밀번호 비교와 세션 저장은 Security가 합니다.</p>
+      </article>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // ── 지도 위 구성 요소 위치 ─────────────────────────────
+  const POS = {
+    browser: [75, 100], filter: [215, 100], ds: [355, 100], ic: [495, 100], ctrl: [635, 100], view: [775, 100],
+    uds: [215, 260], session: [425, 260], svc: [635, 260],
+    dbL: [215, 385], dbR: [635, 385]
+  };
+  const W = 118, H = 62;
+
+  // 단계별 라벨. dim = 이 단계에는 없음(점선)
+  const LABELS = {
+    s1: {
+      browser: ['브라우저', 'JSESSIONID 쿠키'], filter: ['Filter', 'Tomcat 기본'], ds: ['DispatcherServlet', 'HandlerMapping'],
+      ic: ['Interceptor', '(아직 없음)', 1], ctrl: ['Controller', 'Member·Review'], view: ['JSP View', '/WEB-INF/views'],
+      uds: ['UserDetailsService', '(아직 없음)', 1], session: ['HttpSession', 'loginUser'], svc: ['Service', 'Member·Review']
+    },
+    s2: {
+      browser: ['브라우저', 'JSESSIONID 쿠키'], filter: ['Filter', 'Tomcat 기본'], ds: ['DispatcherServlet', 'HandlerMapping'],
+      ic: ['Interceptor', 'Logging·LoginCheck'], ctrl: ['Controller', 'Member·Review'], view: ['JSP View', '/WEB-INF/views'],
+      uds: ['UserDetailsService', '(아직 없음)', 1], session: ['HttpSession', 'loginUser'], svc: ['Service', 'Member·Review']
+    },
+    s3: {
+      browser: ['브라우저', 'JSESSIONID 쿠키'], filter: ['SecurityFilterChain', 'Security 필터들'], ds: ['DispatcherServlet', 'HandlerMapping'],
+      ic: ['Interceptor', 'Logging만'], ctrl: ['Controller', 'Member·Review'], view: ['JSP View', '/WEB-INF/views'],
+      uds: ['CustomUser-', 'DetailsService'], session: ['HttpSession', 'SecurityContext'], svc: ['Service', 'Member·Review']
+    }
+  };
+
+  const STAGES = [
+    { id: 's1', name: '① 세션 직접', when: 'M2~M5',
+      sum: '로그인 처리도, "로그인했나" 검사도 Controller 안에서 합니다. 비밀번호는 평문으로 equals 비교하고, 성공하면 세션에 loginUser를 넣습니다.' },
+    { id: 's2', name: '② Interceptor', when: 'M6 · M9',
+      sum: '검사만 LoginCheckInterceptor.preHandle()로 옮겼습니다. DispatcherServlet이 Controller를 부르기 직전에 Interceptor를 순서대로(Logging 0 → LoginCheck 1) 부릅니다. 로그인 처리는 ①과 같습니다.' },
+    { id: 's3', name: '③ Spring Security', when: 'M11 · M12',
+      sum: 'DispatcherServlet 앞의 SecurityFilterChain이 로그인 처리, 검사, 권한을 맡습니다. 우리는 규칙(securityFilterChain)과 회원 찾는 법(CustomUserDetailsService)만 씁니다. 막힌 요청은 DispatcherServlet에 닿지도 않습니다.' }
+  ];
+
+  // kind: req(들어감) ok(통과·성공) fail(막힘·실패) res(응답)
+  const S = (at, kind, title, body, code) => ({ at, kind, title, body, code });
+
+  const SCEN = {
+    s1: [
+      { name: '로그인 성공', req: 'POST /member/login', result: '302 → /', good: true, steps: [
+        S('browser', 'req', '로그인 폼 제출', '<code>member/login.jsp</code>의 폼이 <code>email</code>, <code>password</code>를 <code>/member/login</code>으로 POST 합니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', '문자 인코딩 같은 기본 필터만 있습니다. 로그인과는 관계없이 그냥 지나갑니다.'),
+        S('ds', 'req', 'HandlerMapping이 Controller를 찾음', '<code>MemberController#login</code>이 선택됩니다. 이 단계에는 Interceptor가 없어서 바로 호출합니다.'),
+        S('ctrl', 'req', 'MemberController.login()', '<code>@RequestParam</code>으로 email·password를, 파라미터로 <code>HttpSession</code>을 받아 서비스에 넘깁니다.', 'member = ms.login(email, password);'),
+        S('svc', 'req', 'MemberService.login()', '이메일로 회원을 찾습니다.', 'Member mem = memberDao.selectByEmail(email);'),
+        S('dbR', 'req', 'member 테이블 조회', 'MyBatis <code>member.xml</code>의 select가 실행됩니다. 비밀번호는 평문으로 저장돼 있습니다.'),
+        S('svc', 'ok', '평문 비밀번호 비교', '문자열 <code>equals</code>로 비교합니다. 맞으면 비밀번호를 지우고 Member를 돌려줍니다.', 'if (mem == null || !mem.getPassword().equals(password)) throw ...;\nmem.setPassword(null);'),
+        S('ctrl', 'ok', '세션에 로그인 정보 저장', '로그인 상태 = 세션에 <code>loginUser</code>가 있다는 뜻입니다.', 'session.setAttribute("loginUser", member);'),
+        S('session', 'ok', 'HttpSession에 loginUser', '이 브라우저(JSESSIONID) 전용 보관함에 Member가 들어갑니다. 다른 사람의 세션과 섞이지 않습니다.'),
+        S('browser', 'res', '302 → /', '<code>redirect:/</code>로 메인 화면으로 갑니다. <code>index.jsp</code>가 <code>${loginUser.name}님 환영합니다</code>를 보여 줍니다.')
+      ]},
+      { name: '비밀번호 틀림', req: 'POST /member/login', result: '200 로그인 화면 + 문구', good: false, steps: [
+        S('browser', 'req', '로그인 폼 제출', '틀린 비밀번호로 <code>/member/login</code>에 POST 합니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', '로그인과 관계없이 지나갑니다.'),
+        S('ds', 'req', 'HandlerMapping', '<code>MemberController#login</code>을 호출합니다.'),
+        S('ctrl', 'req', 'MemberController.login()', '서비스에 email·password를 넘깁니다.'),
+        S('svc', 'req', 'MemberService.login()', '<code>memberDao.selectByEmail(email)</code>'),
+        S('dbR', 'req', 'member 테이블 조회', '회원은 있지만 비밀번호가 다릅니다.'),
+        S('svc', 'fail', '예외 던지기', '<code>equals</code>가 false라 흐름을 멈춥니다.', 'throw new IllegalArgumentException("이메일 또는 비밀번호가 틀렸습니다.");'),
+        S('ctrl', 'fail', 'Controller가 catch', '세션에는 아무것도 넣지 않고, 에러 문구를 Model에 담아 로그인 화면을 다시 보여 줍니다.', 'model.addAttribute("error", e.getMessage());\nreturn "member/login";'),
+        S('view', 'res', 'login.jsp 렌더링', '<code>&lt;c:if test="${not empty error}"&gt;</code> 덕분에 빨간 문구가 보입니다.'),
+        S('browser', 'res', '200 로그인 화면', '주소는 <code>/member/login</code> 그대로, 화면에 에러 문구가 나옵니다.')
+      ]},
+      { name: '비로그인 글쓰기', req: 'GET /review/write', result: '302 → /member/login', good: false, steps: [
+        S('browser', 'req', '글쓰기 화면 요청', '로그인하지 않은 브라우저가 <code>/review/write</code>를 엽니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', '검사는 여기서 하지 않습니다.'),
+        S('ds', 'req', 'HandlerMapping', 'ReviewController의 글쓰기 폼 메서드를 호출합니다.'),
+        S('ctrl', 'req', 'Controller가 직접 꺼내 봄', '메서드 첫 줄에서 세션을 확인합니다.', 'Member loginUser = (Member) session.getAttribute("loginUser");'),
+        S('session', 'fail', 'loginUser 없음', '로그인한 적이 없으니 <code>null</code>입니다.'),
+        S('ctrl', 'fail', 'if문으로 돌려보냄', '같은 if 블록이 작성·수정·삭제 메서드 5곳에 복사돼 있었습니다.', 'if (loginUser == null) {\n    return "redirect:/member/login";\n}'),
+        S('browser', 'res', '302 → /member/login', '브라우저가 로그인 화면으로 이동합니다. 로그인 후 원래 주소로 돌아가는 기능은 없습니다.')
+      ]},
+      { name: '로그인 상태로 글 저장', req: 'POST /review/write', result: '302 → /review/{rno}', good: true, steps: [
+        S('browser', 'req', '글쓰기 폼 제출', 'JSESSIONID 쿠키와 함께 POST 합니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', ''),
+        S('ds', 'req', 'HandlerMapping', '<code>ReviewController#writeReview</code>를 호출합니다.'),
+        S('ctrl', 'req', '세션에서 loginUser 꺼내기', '검사와 작성자 mno 꺼내기를 Controller가 함께 합니다.', 'Member loginUser = (Member) session.getAttribute("loginUser");'),
+        S('session', 'ok', 'loginUser 있음', '로그인할 때 넣어 둔 Member가 나옵니다.'),
+        S('ctrl', 'ok', 'if 통과, 작성자 지정', '작성자는 폼이 아니라 세션에서 정합니다(hidden 값 사칭 방지).', 'review.setMno(loginUser.getMno());\nrno = reviewService.writeReview(review, image);'),
+        S('svc', 'req', 'ReviewService.writeReview()', '이미지 저장 후 리뷰를 등록합니다.'),
+        S('dbR', 'ok', 'review insert', '<code>useGeneratedKeys</code>로 rno가 채워집니다.'),
+        S('ctrl', 'ok', 'redirect 결정', '<code>"redirect:/review/" + rno</code>, flash 메시지를 담습니다.'),
+        S('browser', 'res', '302 → /review/{rno}', '상세 화면으로 이동합니다.')
+      ]},
+      { name: '로그아웃', req: 'POST /member/logout', result: '302 → /', good: true, steps: [
+        S('browser', 'req', '로그아웃 버튼', '<code>/member/logout</code>으로 POST 합니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', ''),
+        S('ds', 'req', 'HandlerMapping', '<code>MemberController#logout</code>'),
+        S('ctrl', 'ok', '세션 무효화', '세션 통째로 버립니다. 안의 <code>loginUser</code>도 함께 사라집니다.', 'session.invalidate();'),
+        S('session', 'ok', '세션 삭제', '다음 요청부터는 새 세션(로그인 안 된 상태)입니다.'),
+        S('browser', 'res', '302 → /', '메인 화면에 로그인 링크가 다시 보입니다.')
+      ]}
+    ],
+    s2: [
+      { name: '비로그인 글쓰기', req: 'GET /review/write', result: '302 → /member/login', good: false, steps: [
+        S('browser', 'req', '글쓰기 화면 요청', '로그인하지 않은 브라우저가 <code>/review/write</code>를 엽니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', '아직 Spring 바깥입니다. 검사는 여기서 하지 않습니다.'),
+        S('ds', 'req', '실행 체인 만들기', 'HandlerMapping이 <code>ReviewController#reviewForm</code>과, 이 주소에 걸린 Interceptor 목록을 묶어 <code>HandlerExecutionChain</code>을 만듭니다.', '[LoggingInterceptor(order 0), LoginCheckInterceptor(order 1)]'),
+        S('ic', 'ok', 'LoggingInterceptor.preHandle()', '로그를 남기고 시작 시간을 request 속성에 저장한 뒤 <code>true</code>를 돌려줍니다.', 'log: 요청 시작: GET /review/write\nlog: 처리 대상: ReviewController#reviewForm'),
+        S('ic', 'req', 'LoginCheckInterceptor.preHandle()', '세션을 "확인만" 합니다. 없으면 새로 만들지 않습니다.', 'HttpSession session = request.getSession(false);'),
+        S('session', 'fail', '세션 없음 또는 loginUser 없음', 'JSP가 세션을 미리 만들어 둘 수 있어서 <code>loginUser</code>까지 확인합니다. null 검사를 먼저 해야 NPE가 안 납니다(<code>||</code> short-circuit).'),
+        S('ic', 'fail', '응답을 직접 만들고 false', 'Controller는 실행되지 않습니다. <code>false</code>만 돌려주면 내용 없는 200이 나가므로 redirect를 직접 씁니다.', 'response.sendRedirect(request.getContextPath() + "/member/login");\nreturn false;'),
+        S('ic', 'res', 'LoggingInterceptor.afterCompletion()', '<code>preHandle</code>이 true였던 Interceptor만 <code>afterCompletion</code>이 불립니다. 그래서 막힌 요청도 "요청 끝" 로그가 남습니다.'),
+        S('browser', 'res', '302 → /member/login', 'Controller 5곳의 if문 없이도 똑같이 막힙니다.')
+      ]},
+      { name: '로그인 상태로 글 저장', req: 'POST /review/write', result: '302 → /review/{rno}', good: true, steps: [
+        S('browser', 'req', '글쓰기 폼 제출', 'JSESSIONID 쿠키와 함께 POST 합니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', ''),
+        S('ds', 'req', '실행 체인 만들기', '<code>ReviewController#writeReview</code> + Logging, LoginCheck'),
+        S('ic', 'ok', 'LoggingInterceptor.preHandle()', 'true'),
+        S('ic', 'req', 'LoginCheckInterceptor.preHandle()', '<code>getSession(false)</code>로 세션을 확인합니다.'),
+        S('session', 'ok', 'loginUser 있음', ''),
+        S('ic', 'ok', 'return true', 'Controller로 보냅니다.'),
+        S('ctrl', 'ok', 'writeReview(): if 없음', 'Interceptor가 null이 아님을 보장하므로 검사 없이 mno만 꺼냅니다.', 'Member loginUser = (Member) session.getAttribute("loginUser");\nreview.setMno(loginUser.getMno());'),
+        S('svc', 'req', 'ReviewService.writeReview()', ''),
+        S('dbR', 'ok', 'review insert', ''),
+        S('ctrl', 'ok', 'redirect:/review/{rno}', ''),
+        S('ic', 'res', 'LoggingInterceptor.afterCompletion()', '"요청 끝 … 수행시간: n ms" 로그. Interceptor는 들어간 역순(양파 껍질)으로 나옵니다.'),
+        S('browser', 'res', '302 → /review/{rno}', '')
+      ]},
+      { name: '목록 보기 (검사 대상 아님)', req: 'GET /review/list', result: '200 목록 화면', good: true, steps: [
+        S('browser', 'req', '목록 요청', '비로그인이어도 목록은 볼 수 있어야 합니다.'),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', ''),
+        S('ds', 'req', '실행 체인: Logging만', '<code>/review/list</code>는 <code>addPathPatterns</code>의 세 경로에 없어서 LoginCheck가 체인에 들어가지 않습니다. Logging은 <code>/**</code>라 들어갑니다.'),
+        S('ic', 'ok', 'LoggingInterceptor.preHandle()', 'true'),
+        S('ctrl', 'req', 'searchReview()', ''),
+        S('svc', 'req', 'ReviewService.searchReview()', ''),
+        S('dbR', 'ok', '조건 검색 select', ''),
+        S('view', 'res', 'review/list.jsp 렌더링', ''),
+        S('ic', 'res', 'afterCompletion()', '화면 렌더링까지 끝난 뒤에 불립니다.'),
+        S('browser', 'res', '200 목록 화면', '')
+      ]},
+      { name: '로그인 (①과 같음)', req: 'POST /member/login', result: '302 → /', good: true, steps: [
+        S('browser', 'req', '로그인 폼 제출', ''),
+        S('filter', 'req', 'Tomcat 기본 필터 통과', ''),
+        S('ds', 'req', '실행 체인: Logging만', '<code>/member/login</code>은 검사 대상이 아닙니다. 검사하면 로그인을 할 수가 없습니다.'),
+        S('ic', 'ok', 'LoggingInterceptor.preHandle()', ''),
+        S('ctrl', 'req', 'MemberController.login()', '①과 똑같은 코드입니다.'),
+        S('svc', 'req', 'MemberService.login()', ''),
+        S('dbR', 'req', 'selectByEmail', ''),
+        S('svc', 'ok', '평문 equals 비교', '비밀번호는 여전히 평문입니다. Interceptor는 검사 위치만 바꿨습니다.'),
+        S('ctrl', 'ok', 'session.setAttribute("loginUser", member)', ''),
+        S('session', 'ok', 'loginUser 저장', ''),
+        S('browser', 'res', '302 → /', '')
+      ]}
+    ],
+    s3: [
+      { name: '비로그인 글쓰기', req: 'GET /review/write', result: '302 → /login', good: false, steps: [
+        S('browser', 'req', '글쓰기 화면 요청', '로그인하지 않은 브라우저가 <code>/review/write</code>를 엽니다.'),
+        S('filter', 'req', 'SecurityFilterChain 진입', 'Tomcat 필터 사이에 끼어 있는 Security가 우리 <code>securityFilterChain</code> 빈의 필터들을 순서대로 실행합니다.'),
+        S('session', 'req', 'SecurityContextHolderFilter', '세션에서 <code>SPRING_SECURITY_CONTEXT</code>를 찾습니다. 없으니 익명 사용자(anonymous)로 취급합니다.'),
+        S('filter', 'fail', 'AuthorizationFilter: 규칙 검사', '익명 사용자에게는 <code>ROLE_USER</code>가 없어서 <code>AccessDeniedException</code>이 납니다.', '.requestMatchers("/review/write", "/review/*/edit", "/review/*/delete")\n.hasRole("USER")'),
+        S('filter', 'fail', 'ExceptionTranslationFilter', '아직 로그인 안 한 사용자라 "로그인하세요"로 처리합니다. 원래 요청(<code>/review/write</code>)을 세션에 기억해 둡니다(RequestCache).'),
+        S('browser', 'res', '302 → /login', 'DispatcherServlet, Interceptor, Controller는 한 번도 실행되지 않습니다. 그래서 LoggingInterceptor 로그도 없습니다.')
+      ]},
+      { name: '로그인 성공', req: 'POST /login', result: '302 → 원래 주소', good: true, steps: [
+        S('browser', 'req', 'Security 기본 로그인 화면 제출', '<code>formLogin(Customizer.withDefaults())</code>가 만든 화면이 <code>username</code>(이메일), <code>password</code>, <code>_csrf</code> 토큰을 <code>/login</code>으로 POST 합니다.'),
+        S('filter', 'req', 'UsernamePasswordAuthenticationFilter', 'CsrfFilter가 토큰을 확인한 뒤, 이 필터가 POST /login을 가로챕니다. 로그인을 처리하는 Controller는 없습니다.'),
+        S('filter', 'req', 'AuthenticationManager에게 위임', '<code>DaoAuthenticationProvider</code>가 "이 아이디의 회원을 가져와 줘"라고 우리 서비스를 부릅니다.'),
+        S('uds', 'req', 'CustomUserDetailsService.loadUserByUsername()', 'username = 로그인 폼의 이메일입니다.', 'Member member = memberDao.selectByEmail(username);'),
+        S('dbL', 'req', 'member 테이블 조회', '비밀번호 칸에는 <code>{bcrypt}$2a$10$…</code> 암호문이 들어 있습니다.'),
+        S('uds', 'ok', 'CustomUserDetails로 감싸 반환', 'Member를 Security가 읽을 수 있는 <code>UserDetails</code> 모양으로 바꿔 줍니다.', 'getUsername()    → member.getEmail()\ngetPassword()    → {bcrypt}...\ngetAuthorities() → ROLE_ + role (예: ROLE_ADMIN)'),
+        S('filter', 'ok', 'passwordEncoder.matches()', '비교는 Security가 합니다. 암호문 안의 salt로 입력값을 똑같이 encode해서 같은지 봅니다(복호화가 아님).'),
+        S('session', 'ok', 'SecurityContext 저장', '로그인 정보(Authentication → CustomUserDetails)를 세션의 <code>SPRING_SECURITY_CONTEXT</code>에 넣습니다. 세션 고정 공격을 막으려고 세션 ID도 새로 바꿉니다.'),
+        S('browser', 'res', '302 → 원래 주소', '기억해 둔 <code>/review/write</code>로 돌려보냅니다. 기억한 주소가 없으면 <code>/</code>로 갑니다.')
+      ]},
+      { name: '비밀번호 틀림', req: 'POST /login', result: '302 → /login?error', good: false, steps: [
+        S('browser', 'req', '로그인 화면 제출', '틀린 비밀번호로 POST /login'),
+        S('filter', 'req', 'UsernamePasswordAuthenticationFilter', ''),
+        S('uds', 'req', 'loadUserByUsername()', '없는 이메일이면 여기서 <code>UsernameNotFoundException</code>이 납니다.'),
+        S('dbL', 'req', 'selectByEmail', ''),
+        S('uds', 'ok', 'CustomUserDetails 반환', '회원은 찾았습니다.'),
+        S('filter', 'fail', 'matches() 실패', '<code>BadCredentialsException</code>. 없는 이메일도 같은 실패로 바꿔서, 공격자가 어느 쪽이 틀렸는지 알 수 없게 합니다.'),
+        S('browser', 'res', '302 → /login?error', '기본 로그인 화면이 오류 문구를 보여 줍니다.')
+      ]},
+      { name: '로그인 상태로 글쓰기 화면', req: 'GET /review/write', result: '200 글쓰기 화면', good: true, steps: [
+        S('browser', 'req', '글쓰기 화면 요청', '로그인 때 받은 JSESSIONID 쿠키와 함께 요청합니다.'),
+        S('filter', 'req', 'SecurityFilterChain 진입', ''),
+        S('session', 'ok', 'SecurityContextHolderFilter', '세션에서 SecurityContext를 꺼내 이 요청 동안 <code>SecurityContextHolder</code>에 둡니다.'),
+        S('filter', 'ok', 'AuthorizationFilter 통과', '로그인 계정은 <code>ROLE_ADMIN</code>이지만 <code>RoleHierarchy</code>(ADMIN → USER) 덕분에 <code>hasRole("USER")</code>를 통과합니다.', 'RoleHierarchyImpl.withDefaultRolePrefix()\n    .role("ADMIN").implies("USER").build();'),
+        S('ds', 'req', '실행 체인: Logging만', '<code>LoginCheckInterceptor</code>는 등록하지 않습니다. 로그인 검사는 Security가 합니다.'),
+        S('ic', 'ok', 'LoggingInterceptor.preHandle()', ''),
+        S('ctrl', 'req', 'reviewForm()', '<code>return "review/write";</code>'),
+        S('view', 'res', 'review/write.jsp 렌더링', ''),
+        S('ic', 'res', 'afterCompletion()', ''),
+        S('browser', 'res', '200 글쓰기 화면', '')
+      ]},
+      { name: '로그인했지만 권한 없음', req: 'GET /review/write', result: '403 error/403.jsp', good: false, steps: [
+        S('browser', 'req', '글쓰기 화면 요청', '로그인은 했지만 <code>getAuthorities()</code>가 <code>ROLE_USER</code>(또는 ADMIN)를 주지 않는 계정입니다.'),
+        S('filter', 'req', 'SecurityFilterChain 진입', ''),
+        S('session', 'ok', '로그인은 되어 있음', 'SecurityContext는 있습니다. 다만 권한 목록이 비어 있습니다.'),
+        S('filter', 'fail', 'AuthorizationFilter 거절', '<code>ROLE_USER</code>가 없어 <code>AccessDeniedException</code>.'),
+        S('filter', 'fail', 'ExceptionTranslationFilter → 403', '이미 로그인한 사용자라 로그인 화면으로 보내지 않고 AccessDeniedHandler가 <code>response.sendError(403)</code>을 부릅니다.'),
+        S('ds', 'req', 'Tomcat이 /error로 forward', 'sendError를 받은 Tomcat이 에러 페이지 주소 <code>/error</code>로 다시 요청합니다. Boot의 <code>BasicErrorController</code>가 받습니다.'),
+        S('view', 'res', 'error/403.jsp', '상태 코드 403에 맞는 파일을 고릅니다. <code>MvcExceptionHandler</code>(Controller가 던진 예외 처리)는 거치지 않아서 <code>msg</code>는 비어 있습니다.'),
+        S('browser', 'res', '403 접근 권한 없음', '')
+      ]},
+      { name: '로그아웃', req: 'POST /logout', result: '302 → /login?logout', good: true, steps: [
+        S('browser', 'req', '기본 /logout 화면의 버튼', '<code>logout(Customizer.withDefaults())</code>. CSRF 보호 때문에 로그아웃도 토큰이 담긴 POST여야 합니다.'),
+        S('filter', 'ok', 'LogoutFilter', 'POST /logout을 가로챕니다. 로그아웃 Controller는 없습니다.'),
+        S('session', 'ok', '세션 무효화', '세션을 버리고 SecurityContext도 비웁니다.'),
+        S('browser', 'res', '302 → /login?logout', '로그인 화면에 로그아웃되었다는 안내가 나옵니다.')
+      ]}
+    ]
+  };
+
+  // ── 화면 요소 ─────────────────────────────
+  const $ = id => document.getElementById(id);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const nodesG = $('nodes'), trailG = $('trail'), dot = $('dot'), dotC = dot.querySelector('circle');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const WHERE = { browser: '브라우저', filter: 'Filter', ds: 'DispatcherServlet', ic: 'Interceptor', ctrl: 'Controller', view: 'View', uds: 'UserDetailsService', session: 'HttpSession', svc: 'Service', dbL: 'DB', dbR: 'DB' };
+  const KIND_VAR = { req: ['--req', '--req-soft'], ok: ['--ok', '--ok-soft'], fail: ['--fail', '--fail-soft'], res: ['--res', '--res-soft'] };
+
+  let stageIdx = 0, scenIdx = 0, step = 0, playing = false, timer = null, anim = null;
+  let cur = POS.browser.slice();
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(svgNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function drawNodes() {
+    nodesG.textContent = '';
+    const lab = LABELS[STAGES[stageIdx].id];
+    // DB 막대
+    const db = el('g', { class: 'node', 'data-id': 'db' }, nodesG);
+    el('rect', { x: 150, y: 360, width: 560, height: 50, rx: 10 }, db);
+    el('text', { class: 't', x: 430, y: 382, 'text-anchor': 'middle' }, db).textContent = 'MySQL matzip';
+    el('text', { class: 's', x: 430, y: 399, 'text-anchor': 'middle' }, db).textContent = 'MemberDao · ReviewDao (MyBatis)';
+    for (const id of ['browser', 'filter', 'ds', 'ic', 'ctrl', 'view', 'uds', 'session', 'svc']) {
+      const [x, y] = POS[id];
+      const [t, s, dim] = lab[id];
+      const g = el('g', { class: 'node' + (dim ? ' dim' : ''), 'data-id': id }, nodesG);
+      el('rect', { x: x - W / 2, y: y - H / 2, width: W, height: H, rx: 10 }, g);
+      el('text', { class: 't', x, y: y - 4, 'text-anchor': 'middle' }, g).textContent = t;
+      el('text', { class: 's', x, y: y + 14, 'text-anchor': 'middle' }, g).textContent = s;
+    }
+  }
+
+  function setKindVars(target, kind) {
+    const [c, soft] = KIND_VAR[kind];
+    target.style.setProperty('--cur', `var(${c})`);
+    target.style.setProperty('--cur-soft', `var(${soft})`);
+  }
+
+  function steps() { return SCEN[STAGES[stageIdx].id][scenIdx].steps; }
+
+  function moveDot(to, animate) {
+    if (anim) cancelAnimationFrame(anim);
+    const from = cur.slice();
+    if (!animate || reduce) { cur = to.slice(); dot.setAttribute('transform', `translate(${to[0]} ${to[1]})`); return; }
+    const t0 = performance.now(), dur = 650;
+    const tick = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      const e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      cur = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e];
+      dot.setAttribute('transform', `translate(${cur[0]} ${cur[1]})`);
+      if (p < 1) anim = requestAnimationFrame(tick);
+    };
+    anim = requestAnimationFrame(tick);
+  }
+
+  function render(animate) {
+    const list = steps();
+    const s = list[step];
+    // 경로 다시 그리기
+    trailG.textContent = '';
+    for (let i = 1; i <= step; i++) {
+      const a = POS[list[i - 1].at], b = POS[list[i].at];
+      if (a[0] === b[0] && a[1] === b[1]) continue;
+      el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'k-' + list[i].kind }, trailG);
+    }
+    moveDot(POS[s.at], animate);
+    dotC.setAttribute('class', 'k-' + s.kind);
+    // 활성 노드
+    const activeId = s.at.startsWith('db') ? 'db' : s.at;
+    nodesG.querySelectorAll('.node').forEach(n => {
+      const on = n.dataset.id === activeId;
+      n.classList.toggle('active', on);
+      if (on) setKindVars(n, s.kind);
+    });
+    // 설명
+    const now = $('now');
+    setKindVars(now, s.kind);
+    $('nowWhere').textContent = `${step + 1}단계 · ${WHERE[s.at]}`;
+    $('nowTitle').textContent = s.title;
+    $('nowBody').innerHTML = s.body || '';
+    const pre = $('nowCode');
+    if (s.code) { pre.hidden = false; pre.firstChild.textContent = s.code; } else { pre.hidden = true; }
+    $('count').textContent = `${step + 1} / ${list.length}`;
+    document.querySelectorAll('#steps li').forEach((li, i) => {
+      li.classList.toggle('cur', i === step);
+      li.classList.toggle('done', i < step);
+      if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    const curLi = $('steps').children[step];
+    if (curLi && animate) {
+      const box = $('steps');
+      const top = curLi.offsetTop - box.offsetTop;
+      if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 30) box.scrollTop = top - 40;
+    }
+    $('btnPrev').disabled = step === 0;
+    $('btnNext').disabled = step === list.length - 1;
+  }
+
+  function stop() { playing = false; clearTimeout(timer); $('btnPlay').textContent = '▶ 재생'; }
+  function play() {
+    if (step === steps().length - 1) { step = 0; cur = POS[steps()[0].at].slice(); render(false); }
+    playing = true; $('btnPlay').textContent = '❚❚ 멈춤';
+    const loop = () => {
+      timer = setTimeout(() => {
+        if (!playing) return;
+        if (step < steps().length - 1) { step++; render(true); loop(); } else stop();
+      }, reduce ? 1800 : 2300);
+    };
+    loop();
+  }
+
+  function selectScenario(i) {
+    stop(); scenIdx = i; step = 0;
+    const sc = SCEN[STAGES[stageIdx].id][i];
+    $('reqText').textContent = sc.req;
+    const b = $('resultBadge');
+    b.textContent = '결과: ' + sc.result;
+    b.className = 'badge ' + (sc.good ? 'b-ok' : 'b-fail');
+    document.querySelectorAll('#chips .chip').forEach((c, k) => c.setAttribute('aria-pressed', k === i ? 'true' : 'false'));
+    const ol = $('steps'); ol.textContent = '';
+    sc.steps.forEach((s, k) => {
+      const li = document.createElement('li');
+      li.tabIndex = 0;
+      li.innerHTML = `<span class="n">${k + 1}</span><span>${s.title} <span class="w">${WHERE[s.at]}</span></span>`;
+      li.addEventListener('click', () => { stop(); step = k; render(true); });
+      li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stop(); step = k; render(true); } });
+      ol.appendChild(li);
+    });
+    cur = POS[sc.steps[0].at].slice();
+    render(false);
+  }
+
+  function selectStage(i) {
+    stop(); stageIdx = i;
+    document.querySelectorAll('#tabs .tab').forEach((t, k) => t.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+    $('stageSum').textContent = STAGES[i].sum;
+    const chips = $('chips'); chips.textContent = '';
+    SCEN[STAGES[i].id].forEach((sc, k) => {
+      const c = document.createElement('button');
+      c.type = 'button'; c.className = 'chip';
+      c.innerHTML = `<span>${sc.name}</span><span class="req">${sc.req}</span>`;
+      c.addEventListener('click', () => selectScenario(k));
+      chips.appendChild(c);
+    });
+    drawNodes();
+    selectScenario(0);
+  }
+
+  STAGES.forEach((st, i) => {
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'tab'; t.setAttribute('role', 'tab');
+    t.innerHTML = `${st.name} <small>${st.when}</small>`;
+    t.addEventListener('click', () => selectStage(i));
+    $('tabs').appendChild(t);
+  });
+
+  $('btnPlay').addEventListener('click', () => playing ? stop() : play());
+  $('btnNext').addEventListener('click', () => { stop(); if (step < steps().length - 1) { step++; render(true); } });
+  $('btnPrev').addEventListener('click', () => { stop(); if (step > 0) { step--; render(true); } });
+  $('btnReset').addEventListener('click', () => { stop(); step = 0; render(true); });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('button, li')) return;
+    if (e.key === 'ArrowRight') $('btnNext').click();
+    if (e.key === 'ArrowLeft') $('btnPrev').click();
+  });
+
+  selectStage(0);
+})();
+</script>

@@ -2,8 +2,6 @@ package com.study.matzip;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,34 +73,5 @@ public class MemberServiceTest {
 		// assertThrows는 던져진 예외를 돌려준다 → 메시지까지 확인 가능
 		log.debug("예외 메시지: {}", e.getMessage());
 		assertTrue(e.getMessage().contains("이미 가입된 이메일"));
-	}
-
-	@Test
-	void login_success() {
-		// when: setUp()에서 가입한 회원의 이메일·비밀번호로 로그인 (값을 다시 쓰지 않고 setMem에서 꺼냄)
-		Member mem = ms.login(setMem.getEmail(), setMem.getPassword());
-
-		// then
-		assertNotNull(mem);                     // ① null 검사가 맨 앞: null이면 아래 줄에서 NPE 대신 여기서 친절하게 실패
-		assertEquals(setMno, mem.getMno());     // ② assertEquals(기대값, 실제값) 순서
-		assertNull(mem.getPassword());          // ③ 세션에 넣을 객체라 비밀번호는 비워져 있어야 함
-	}
-
-	@Test
-	void login_wrongEmail() {
-		// try-catch로 잡으면 예외가 나든 안 나든 항상 초록 → assertThrows로 "예외가 나야 통과"를 표현
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> ms.login("unsigned@matzip.com", setMem.getPassword()));
-
-		assertEquals(LOGIN_FAIL_MESSAGE, e.getMessage());
-	}
-
-	@Test
-	void login_wrongPassword() {
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> ms.login(setMem.getEmail(), "9999"));
-
-		// login_wrongEmail과 "같은 메시지"인지 확인 → 실패 이유를 밖에서 구분할 수 없어야 한다
-		assertEquals(LOGIN_FAIL_MESSAGE, e.getMessage());
 	}
 }

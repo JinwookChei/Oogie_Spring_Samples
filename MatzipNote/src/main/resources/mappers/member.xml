@@ -16,4 +16,15 @@
 		WHERE mno = #{mno}
 	</delete>
 	
+	<select id="selectAll" resultType="Member">
+		SELECT *
+		FROM member
+	</select>
+	
+	<update id="updatePassword">
+		UPDATE member
+		SET password = #{password}
+		WHERE mno = #{mno}
+	</update>
+	
 </mapper>

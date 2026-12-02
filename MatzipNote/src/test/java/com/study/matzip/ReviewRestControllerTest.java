@@ -24,10 +24,14 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.study.matzip.exception.ForbiddenException;
 import com.study.matzip.exception.RecordNotFoundException;
@@ -35,10 +39,14 @@ import com.study.matzip.model.dto.Member;
 import com.study.matzip.model.dto.Review;
 import com.study.matzip.model.service.ReviewService;
 import com.study.matzip.restcontroller.ReviewRestController;
+import com.study.matzip.security.dto.CustomUserDetails;
 
 // 웹 계층만: ReviewRestController + RestExceptionHandler(@RestControllerAdvice)
 // Service는 가짜(@MockitoBean) → DB 없이 "JSON 응답"만 검증
 @WebMvcTest(ReviewRestController.class)
+// M11~M12: addFilters = false → Security Filter 없이 "컨트롤러 로직"만 검사 (URL 보안 규칙은 security/SecurityConfigTest가 검사)
+//          로그인은 세션 대신 .with(loginAs(member))로 SecurityContext에 직접 넣는다 → @AuthenticationPrincipal로 들어감
+@AutoConfigureMockMvc(addFilters = false)
 public class ReviewRestControllerTest {
 
 	@Autowired
@@ -46,6 +54,19 @@ public class ReviewRestControllerTest {
 
 	@MockitoBean
 	ReviewService reviewService;
+
+	// 로그인한 척: CustomUserDetails를 SecurityContext에 직접 넣는다 → 컨트롤러의 @AuthenticationPrincipal로 들어감
+	// (addFilters = false라 SecurityMockMvcRequestPostProcessors.user()는 못 씀:
+	//  user()는 세션 저장소에 넣고 "Filter가 꺼내 주길" 기다리는데, 꺼내 줄 Filter가 없다)
+	// TestSecurityContextHolder는 spring-security-test가 테스트마다 자동으로 비워 준다
+	private RequestPostProcessor loginAs(Member member) {
+		CustomUserDetails details = new CustomUserDetails(member);
+		return request -> {
+			TestSecurityContextHolder.setAuthentication(
+					UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities()));
+			return request;
+		};
+	}
 
 	// ① 상세 조회 → 200 + 리뷰 JSON
 	@Test
@@ -90,7 +111,7 @@ public class ReviewRestControllerTest {
 		mockMvc.perform(post("/api/v1/reviews")
 						.contentType(MediaType.APPLICATION_JSON) // Content-Type과 @RequestBody는 짝
 						.content(json)
-						.sessionAttr("loginUser", loginUser))
+						.with(loginAs(loginUser)))
 				.andDo(print())
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.title").value("새 맛집"))
@@ -199,7 +220,7 @@ public class ReviewRestControllerTest {
 		mockMvc.perform(put("/api/v1/reviews/1")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(json)
-						.sessionAttr("loginUser", loginUser))
+						.with(loginAs(loginUser)))
 				.andDo(print())
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.title").value("수정된 제목"))
@@ -222,7 +243,7 @@ public class ReviewRestControllerTest {
 		mockMvc.perform(put("/api/v1/reviews/1")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"title\": \"남의 글\", \"content\": \"고쳐 보기\", \"rating\": 1}")
-						.sessionAttr("loginUser", loginUser))
+						.with(loginAs(loginUser)))
 				.andDo(print())
 				.andExpect(status().isForbidden())
 				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -234,7 +255,7 @@ public class ReviewRestControllerTest {
 	void delete_noContent() throws Exception {
 		Member loginUser = Member.builder().mno(2).email("user@matzip.com").name("작성자").build();
 
-		mockMvc.perform(delete("/api/v1/reviews/1").sessionAttr("loginUser", loginUser))
+		mockMvc.perform(delete("/api/v1/reviews/1").with(loginAs(loginUser)))
 				.andDo(print())
 				.andExpect(status().isNoContent());
 

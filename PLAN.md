@@ -274,16 +274,16 @@ M7에서 만든 `ReviewRestController`(상세·작성)를 **CRUD 전체**로 넓
 
 > ⚠️ M11이 끝난 시점에는 앱의 로그인이 **반쯤 바뀐 상태**다 (Security 로그인은 메모리 사용자, Controller는 아직 세션 `loginUser`를 읽음). 브라우저 확인은 M12에서 하고, **M11 → M12는 이어서 진행**한다. 커밋은 M11 단위로 해도 된다(테스트는 통과시킨다).
 
-- [ ] 👀 11-1 개념 (Part A 1~4장): 인증 vs 인가, `SecurityFilterChain`이 DispatcherServlet **앞**(Filter)에 있다는 것, 인증 흐름(`Filter → AuthenticationManager → Provider → UserDetailsService + PasswordEncoder`), `SecurityContext`. Part B 2장(`DelegatingFilterProxy`·`FilterChainProxy`)은 그림만
-- [ ] 🔍 11-2 의존성 (TODO 02): `spring-boot-starter-security`, `spring-security-test`(test), `spring-security-taglibs` → **아무 설정 없이 실행**해서 모든 주소가 로그인 화면으로 가는 것, 콘솔의 `Using generated security password` 확인
-- [ ] 🔍 11-3 `security/config/SecurityConfig` (TODO 03·04): `@EnableWebSecurity` + `PasswordEncoder` 빈(`createDelegatingPasswordEncoder`, `{bcrypt}` 접두사 확인) + 👀 `RoleHierarchy`(`ADMIN > USER`)
-- [ ] 🔍 11-4 메모리 사용자 (TODO 05): `InMemoryUserDetailsManager`로 USER 1명·ADMIN 1명 → `UserDetailsService`로 조회하고 `PasswordEncoder.matches`로 비교하는 테스트 (교안 5-7-3)
-- [ ] 🔍 11-5 `SecurityFilterChain` (TODO 06): 맛집 노트 규칙으로 바꿔 쓰기
+- [x] 👀 11-1 개념 (Part A 1~4장): 인증 vs 인가, `SecurityFilterChain`이 DispatcherServlet **앞**(Filter)에 있다는 것, 인증 흐름(`Filter → AuthenticationManager → Provider → UserDetailsService + PasswordEncoder`), `SecurityContext`. Part B 2장(`DelegatingFilterProxy`·`FilterChainProxy`)은 그림만
+- [x] 🔍 11-2 의존성 (TODO 02): `spring-boot-starter-security`, `spring-security-test`(test), `spring-security-taglibs` → **아무 설정 없이 실행**해서 모든 주소가 로그인 화면으로 가는 것, 콘솔의 `Using generated security password` 확인
+- [x] 🔍 11-3 `security/config/SecurityConfig` (TODO 03·04): `@EnableWebSecurity` + `PasswordEncoder` 빈(`createDelegatingPasswordEncoder`, `{bcrypt}` 접두사 확인) + 👀 `RoleHierarchy`(`ADMIN > USER`)
+- [x] 🔍 11-4 메모리 사용자 (TODO 05): `InMemoryUserDetailsManager`로 USER 1명·ADMIN 1명 → `UserDetailsService`로 조회하고 `PasswordEncoder.matches`로 비교하는 테스트 (교안 5-7-3)
+- [x] 🔍 11-5 `SecurityFilterChain` (TODO 06): 맛집 노트 규칙으로 바꿔 쓰기
   - 리뷰 작성·수정·삭제(`/review/write`, `/review/*/edit`, `/review/*/delete`) → `hasRole("USER")`
   - 나머지 → `permitAll()` (`anyRequest()`는 **맨 마지막**, 교안 6-6 순서 주의)
   - `formLogin`·`logout`을 `Customizer.withDefaults()`로 **다시 켜기** (안 켜면 로그인 화면이 사라진다 — 교안 실수 ②)
-- [ ] 🔍 11-6 `LoginCheckInterceptor` 등록 해제 (TODO 06-2, "SessionInterceptor는 이제 안녕~") → `LoggingInterceptor`(M9)는 그대로 둔다
-- [ ] 🔍 11-7 테스트 (교안 6-8): `SecurityConfigTest`(MockMvc) — 비로그인 `/` 200·`/review/write` **302**, `@WithMockUser(roles="USER")`로 200. 기존 `@WebMvcTest`(`ReviewControllerTest`·`ReviewRestControllerTest`)가 401/302로 깨지면 원인을 보고 고치기 (MVC pt.2 교안 🧓 메모)
+- [x] 🔍 11-6 `LoginCheckInterceptor` 등록 해제 (TODO 06-2, "SessionInterceptor는 이제 안녕~") → `LoggingInterceptor`(M9)는 그대로 둔다
+- [x] 🔍 11-7 테스트 (교안 6-8): `SecurityConfigTest`(MockMvc) — 비로그인 `/` 200·`/review/write` **302**, `@WithMockUser(roles="USER")`로 200. 기존 `@WebMvcTest`(`ReviewControllerTest`·`ReviewRestControllerTest`)가 401/302로 깨지면 원인을 보고 고치기 (MVC pt.2 교안 🧓 메모)
 
 **셀프 체크**: 교안 Part A 핵심 정리 9개 (특히 "302 vs 403", "`SecurityFilterChain`을 직접 등록하면 왜 로그인 화면이 사라질까?", "Interceptor로 하던 일을 왜 Filter에서 하게 됐을까?")
 
@@ -297,35 +297,35 @@ M7에서 만든 `ReviewRestController`(상세·작성)를 **CRUD 전체**로 넓
 M11의 메모리 사용자를 **맛집 노트 `member` 테이블**로 바꾸고, Controller·JSP가 세션 `loginUser` 대신 Security의 로그인 정보를 쓰게 한다. **비밀번호 평문 저장이 여기서 해결된다.**
 
 **12-1. 준비: role 컬럼과 비밀번호 암호화 (TODO 07)** 🔍
-- [ ] `member`에 `role` 컬럼 추가(`ALTER TABLE`, 기본값 `'USER'`) + `schema.sql`·`Member` DTO에 반영. 관리자 1명은 SQL로 `ADMIN`
-- [ ] `MemberDao`에 전체 조회·비밀번호 수정 메서드 + `member.xml` SQL
-- [ ] `PasswordEncodingTest`로 기존 회원 비밀번호를 한 번에 암호화 (⚠️ 실제 DB 변경 → **한 번만**, `@Transactional` 붙이지 않는 이유 생각해 보기)
-- [ ] 회원가입(`MemberService`)에서 `pe.encode(...)` 후 저장
+- [x] `member`에 `role` 컬럼 추가(`ALTER TABLE`, 기본값 `'USER'`) + `schema.sql`·`Member` DTO에 반영. 관리자 1명은 SQL로 `ADMIN`
+- [x] `MemberDao`에 전체 조회·비밀번호 수정 메서드 + `member.xml` SQL
+- [x] `PasswordEncodingTest`로 기존 회원 비밀번호를 한 번에 암호화 (⚠️ 실제 DB 변경 → **한 번만**, `@Transactional` 붙이지 않는 이유 생각해 보기)
+- [x] 회원가입(`MemberService`)에서 `pe.encode(...)` 후 저장
 
 **12-2. `CustomUserDetails` + `CustomUserDetailsService` (TODO 07)** 🔍
-- [ ] `security/dto/CustomUserDetails`: `Member`를 감싸서 username = 이메일, password, authorities = `"ROLE_" + role`
-- [ ] `security/service/CustomUserDetailsService`: `selectByEmail` → 없으면 `UsernameNotFoundException` → `CustomUserDetails` 반환
-- [ ] M11의 `InMemoryUserDetailsManager` 빈 **삭제** (`UserDetailsService` 빈이 2개면 안 된다)
-- [ ] `MemberService.login`은 deprecate (비밀번호 비교는 Security가 한다) → `MemberServiceTest`의 login 테스트 정리
+- [x] `security/dto/CustomUserDetails`: `Member`를 감싸서 username = 이메일, password, authorities = `"ROLE_" + role`
+- [x] `security/service/CustomUserDetailsService`: `selectByEmail` → 없으면 `UsernameNotFoundException` → `CustomUserDetails` 반환
+- [x] M11의 `InMemoryUserDetailsManager` 빈 **삭제** (`UserDetailsService` 빈이 2개면 안 된다)
+- [x] `MemberService.login`은 deprecate (비밀번호 비교는 Security가 한다) → `MemberServiceTest`의 login 테스트 정리
 
 **12-3. 로그인·로그아웃을 Security로 (TODO 08·09)** 🔍
-- [ ] `csrf` 비활성화 (교안대로, 👀 CSRF 개념·토큰은 설명만)
-- [ ] `logout`: `logoutUrl("/member/logout")`, `invalidateHttpSession(true)`, `logoutSuccessUrl("/")` → `MemberController`의 로그아웃 메서드 제거
-- [ ] `formLogin`: `loginPage("/member/login")`, `loginProcessingUrl("/member/login")`, `usernameParameter("email")`, `failureUrl("/member/login?error")`, `defaultSuccessUrl("/")`, `permitAll()` → `MemberController`의 `@PostMapping` 로그인 제거, GET은 `error` 파라미터로 알림 문구
-- [ ] 👀 기존 `login.jsp`의 `name="email"`/`"password"`가 그대로 쓰이는 이유
+- [x] `csrf` 비활성화 (교안대로, 👀 CSRF 개념·토큰은 설명만)
+- [x] `logout`: `logoutUrl("/member/logout")`, `invalidateHttpSession(true)`, `logoutSuccessUrl("/")` → `MemberController`의 로그아웃 메서드 제거
+- [x] `formLogin`: `loginPage("/member/login")`, `loginProcessingUrl("/member/login")`, `usernameParameter("email")`, `failureUrl("/member/login?error")`, `defaultSuccessUrl("/")`, `permitAll()` → `MemberController`의 `@PostMapping` 로그인 제거, GET은 `error` 파라미터로 알림 문구
+- [x] 👀 기존 `login.jsp`의 `name="email"`/`"password"`가 그대로 쓰이는 이유
 
 **12-4. 로그인 정보 활용 (TODO 10·11)** 🔍
-- [ ] Controller: `HttpSession` + `loginUser` → **`@AuthenticationPrincipal CustomUserDetails`**에서 mno 꺼내기 (`ReviewController`·`ReviewRestController`·`MemberController` 탈퇴)
-- [ ] JSP: `<sec:authorize access="isAuthenticated()">`, `<sec:authentication property="principal.member.name">` (`index.jsp`, `detail.jsp`의 삭제·수정 버튼)
-- [ ] 테스트: `sessionAttr("loginUser", ...)` → `SecurityMockMvcRequestPostProcessors.user(new CustomUserDetails(...))`로 바꾸기
-- [ ] 👀 "화면에서 버튼을 숨기는 것은 보안이 아니다" → 서버 쪽(URL 규칙 + Service 작성자 검사)이 진짜 방어
+- [x] Controller: `HttpSession` + `loginUser` → **`@AuthenticationPrincipal CustomUserDetails`**에서 mno 꺼내기 (`ReviewController`·`ReviewRestController`·`MemberController` 탈퇴)
+- [x] JSP: `<sec:authorize access="isAuthenticated()">`, `<sec:authentication property="principal.member.name">` (`index.jsp`, `detail.jsp`의 삭제·수정 버튼)
+- [x] 테스트: `sessionAttr("loginUser", ...)` → `SecurityMockMvcRequestPostProcessors.user(new CustomUserDetails(...))`로 바꾸기
+- [x] 👀 "화면에서 버튼을 숨기는 것은 보안이 아니다" → 서버 쪽(URL 규칙 + Service 작성자 검사)이 진짜 방어
 
 **12-5. Remember-Me (TODO 12)** 🔍 짧게
-- [ ] `login.jsp`에 `name="remember-me"` 체크박스 + `rememberMe(...)`로 60초 → 브라우저 껐다 켜서 유지·만료 확인, 개발자 도구에서 쿠키 2개 확인
+- [x] `login.jsp`에 `name="remember-me"` 체크박스 + `rememberMe(...)`로 60초 → 브라우저 껐다 켜서 유지·만료 확인, 개발자 도구에서 쿠키 2개 확인
 
 **12-6. 메서드 보안 (TODO 13)** 👀 + 선택 🔍
-- [ ] 👀 `@EnableMethodSecurity`, `@Secured`(`ROLE_` 전체 이름) vs `@PreAuthorize`(실행 전, `#인수`) vs `@PostAuthorize`(실행 후, `returnObject`)
-- [ ] (선택) 관리자만 들어가는 주소 하나에 `@Secured("ROLE_ADMIN")` + 403 테스트
+- [x] 👀 `@EnableMethodSecurity`, `@Secured`(`ROLE_` 전체 이름) vs `@PreAuthorize`(실행 전, `#인수`) vs `@PostAuthorize`(실행 후, `returnObject`)
+- [x] (선택) 관리자만 들어가는 주소 하나에 `@Secured("ROLE_ADMIN")` + 403 테스트
 
 **셀프 체크**: 교안 pt.2 핵심 정리 (특히 "비밀번호 비교는 누가 하나?", "`loginProcessingUrl`을 정하면 왜 `@PostMapping` 로그인이 필요 없나?", "세션에 이제 무엇이 저장되나? (`SPRING_SECURITY_CONTEXT`)")
 
@@ -425,3 +425,5 @@ Legacy 초기화(web.xml, Root/Servlet 컨텍스트), FactoryBean·Auto Configur
 | 2026-11-29 | M10 10-1·10-2 완료, 10-3 설명까지 | 10-1 `ReviewRestController` CRUD: 목록·검색 GET(`@ModelAttribute ReviewSearch`), 수정 PUT(URL rno 우선, 수정 후 다시 조회), 삭제 DELETE 204. 401 경로 `return` 누락과 mno 자리에 rno를 넘긴 실수 수정. 테스트 ⑧~⑪은 교육생 요청으로 튜터 작성, 11개 통과. 10-2 `/api/v1/reviews` + 👀 API Versioning. 교육생 요청: 명세마다 메서드명은 튜터가 정함. 질문: 수정 후 다시 조회하는 이유. 트러블슈팅: 명령줄에 JDK 없음 → STS 기준으로 검증. 10-3 Swagger 개념(교안 19·20장)과 명세 전달. **다음: 10-3 pom·`SwaggerConfig` 작성** (`STUDY_LOG.md` M10 📌) |
 | 2026-11-30 | M10 10-3 진행 중 | ① pom springdoc 3.0.3(의존성·프로퍼티 모두 교육생 요청으로 튜터 추가). 질문: SwaggerConfig 없이 Swagger가 뜨는 이유 → Boot 자동 구성(AutoConfiguration.imports, `@ConditionalOnMissingBean`), SwaggerConfig는 기본값을 바꾸는 코드. 트러블슈팅: Execute 500 → Server response(실제) vs Responses(명세) 구분, Console `Caused by` = `ssafy` 계정 matzip 권한 없음 → 계정 되돌림. ② `SwaggerConfig` 교육생 작성(`@Bean` 누락, 리뷰 전). **다음: SwaggerConfig 리뷰** (`STUDY_LOG.md` M10 📌) |
 | 2026-11-30 | **M10 완료** | 10-3 `SwaggerConfig` `@Bean` 누락 수정(그룹 확인), `@Tag`·`@Operation`·`@Schema`(교육생 요청으로 튜터 작성, Tag name은 교육생). 10-4 CORS: `localhost`↔`127.0.0.1` fetch로 에러 재현, DELETE preflight 실험(OPTIONS만, "처리 대상" 로그 없음), `addCorsMappings` 교육생 작성(수정 없음) → GET 배열·DELETE 401. 10-5 `EtcRestController.bingImage()` RestClient proxy(본문은 교육생 요청으로 튜터), `etcApi()` 그룹 교육생, 👀 HTTP Interface. 셀프 체크 ⭕1 △2 ❌2(REST 삭제 URL·204, `@Schema` REQUIRED는 검증 아님). 질문: `@Bean` 전엔 기본 문서, SOP는 브라우저 규칙, 서버 코드는 실행됨(읽기만 막음), proxy와 쿠키(신분) 보안 차이. 교육생 요청: 지난 마일스톤을 안다고 가정하지 말고 설명. Notion 업로드는 학습 정리 스레드 담당. **다음: M11 Spring Security** |
+| 2026-12-01 | **M11 완료** | 11-1 개념(인증·인가, Filter, 인증 흐름, 302/403). 11-2 의존성(artifactId 오타 2번 → `spring-security-taglibs`, 빌드 실패 시 ClassNotFoundException), 의존성만으로 전부 막힘 = Boot 자동 구성. 11-3 `security.config.SecurityConfig`(`PasswordEncoder` delegating, `RoleHierarchy` ADMIN→USER), devtools 세션 복원 관찰. 11-4 `InMemoryUserDetailsManager`(user@/admin@matzip.com) + `UserDetailsServiceTest`(튜터). 11-5 `securityFilterChain`(write·edit·delete `hasRole("USER")`, 나머지 permitAll, formLogin·logout) → 로그인 후 `/member/login` = 문지기 2명. 11-6 `LoginCheckInterceptor` 등록 주석 처리. 11-7 `SecurityConfigTest` 4개(튜터) — Boot 4는 `spring-boot-starter-security-test` 필요(튜터 안내 실수 정정), `@WebMvcTest` 16개 실패 → `addFilters = false`(M12에서 제거), 역할 끝난 테스트 1개 삭제 → 전체 통과. 셀프 체크 ⭕2 △2 ❌1. 질문: CSRF·GET만 되나, 예외 핸들러 위치·전파·postHandle, 403.jsp 자동 매핑, 로그인 정보 저장 위치. Notion은 학습 정리 스레드. **다음: M12** |
+| 2026-12-02 | **M12 완료** (12-01 시작) | 12-1 `member.role`(ALTER, ADMIN = wook@matzip.com), `MemberDao.selectAll·updatePassword`(`;` 버그), `PasswordEncodingTest`(튜터, 각자 평문 encode·건너뛰기·@Transactional 없음), `signUp` encode. 12-2 `CustomUserDetails`(getUsername=email, `!role.isEmpty()`), `CustomUserDetailsService`(final 누락 → NPE → "failed internally"를 교육생이 직접 찾음), InMemory 빈 주석, `UserDetailsServiceTest` DB 기준(튜터). 12-3 csrf disable, formLogin(loginPage `/` 누락)·logout을 `/member/*`로, MemberController POST login·logout 제거, `login()` → UnsupportedOperationException. 12-4 `@AuthenticationPrincipal` 7곳, index·detail.jsp sec 태그(access 뒤바뀜·authentication을 감싸는 태그로 씀 수정), 테스트 `loginAs`(TestSecurityContextHolder, `user()`는 Filter 없으면 안 됨 — 튜터 안내 정정), addFilters=false 유지. 12-5 Remember-Me 60초. 12-6 메서드 보안 설명(@Secured는 ROLE_ 전체). 셀프 체크 ⭕0 △3 ❌1. 질문: CSRF·쿠키 범위·GET 공격, 롤백 안 하는 테스트, 암호문 로그, @RequiredArgsConstructor 생성자, 403.jsp. Notion은 학습 정리 스레드. **다음: M13 JWT** |

@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.study.matzip.model.dto.Member;
 import com.study.matzip.model.service.MemberService;
 
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -41,28 +40,34 @@ public class MemberController {
 	}
 
 	@GetMapping("/login")
-	public String loginForm() {
+	public String loginForm(@RequestParam(required = false) String error, Model model) {
+		if(error != null) {
+			model.addAttribute("error", "이메일 또는 비밀번호가 틀렸습니다.");
+		}
 		return "member/login";
 	}
 
-	@PostMapping("/login")
-	public String login(@RequestParam String email, @RequestParam String password, HttpSession session, Model model) {
-		Member member;
-		try {
-			member = ms.login(email, password);
-		} catch (IllegalArgumentException e) {
-			log.debug("로그인 실패: {}", e.getMessage());
-			model.addAttribute("error", e.getMessage());
-			return "member/login";
-		}
+// Spring Security로 대체.
+//	@PostMapping("/login")
+//	public String login(@RequestParam String email, @RequestParam String password, HttpSession session, Model model) {
+//		Member member;
+//		try {
+//			member = ms.login(email, password);
+//		} catch (IllegalArgumentException e) {
+//			log.debug("로그인 실패: {}", e.getMessage());
+//			model.addAttribute("error", e.getMessage());
+//			return "member/login";
+//		}
+//
+//		session.setAttribute("loginUser", member);
+//		return "redirect:/";
+//	}
 
-		session.setAttribute("loginUser", member);
-		return "redirect:/";
-	}
-
-	@PostMapping("/logout")
-	public String logout(HttpSession session) {
-		session.invalidate();
-		return "redirect:/";
-	}
+	
+// Spring Security로 대체.
+//	@PostMapping("/logout")
+//	public String logout(HttpSession session) {
+//		session.invalidate();
+//		return "redirect:/";
+//	}
 }

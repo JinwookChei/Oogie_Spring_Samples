@@ -1,6 +1,7 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8"
 	pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="jakarta.tags.core"%>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <c:set var="root" value="${pageContext.request.contextPath}" />
 
 <!DOCTYPE html>
@@ -43,15 +44,17 @@
 			<img src="${root}/upload/${review.imageName}" alt="${review.title} 사진" width="300">
 		</div>
 	</c:if>
-
-	<c:if test="${review.mno == sessionScope.loginUser.mno}">
-		<form action="${root}/review/${review.rno}/delete" name="delete"
-			method="POST">
-			<button>삭제</button>
-		</form>
-		<a href="${root}/review/${review.rno}/edit">수정</a>
-	</c:if>
-
+	
+	<sec:authorize access="isAuthenticated()">
+		<sec:authentication property="principal.member.mno" var="loginMno"/>
+		<c:if test="${review.mno == loginMno}">
+			<form action="${root}/review/${review.rno}/delete" name="delete" method="POST">
+				<button>삭제</button>
+			</form>
+			<a href="${root}/review/${review.rno}/edit">수정</a>
+		</c:if>
+	</sec:authorize>
+	
 	<a href="${root}/review/list">리뷰 목록</a>
 </body>
 </html>

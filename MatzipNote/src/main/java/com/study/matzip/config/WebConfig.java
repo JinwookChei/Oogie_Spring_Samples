@@ -19,7 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
-	private final LoginCheckInterceptor loginCheckerInterceptor;
+	// loginCheck용 Interceptor -> 지금은 Security로 옮김.
+	// private final LoginCheckInterceptor loginCheckerInterceptor;
 	
 	private final LoggingInterceptor loggingInterceptor;
 	
@@ -43,11 +44,12 @@ public class WebConfig implements WebMvcConfigurer {
 	
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
-		registry.addInterceptor(loginCheckerInterceptor).addPathPatterns(
-				"/review/write", 
-				"/review/*/edit", 
-				"/review/*/delete"
-				).order(1);
+// Interceptor를 이용한 로그인 체크. 지금은 Security로 로그인 체크함.
+//		registry.addInterceptor(loginCheckerInterceptor).addPathPatterns(
+//				"/review/write", 
+//				"/review/*/edit", 
+//				"/review/*/delete"
+//				).order(1);
 		
 		registry.addInterceptor(loggingInterceptor).addPathPatterns(
 				"/**"

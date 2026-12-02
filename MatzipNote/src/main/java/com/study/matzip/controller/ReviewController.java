@@ -2,6 +2,7 @@ package com.study.matzip.controller;
 
 import java.util.List;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,12 +15,11 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.study.matzip.exception.InvalidImageException;
-import com.study.matzip.model.dto.Member;
 import com.study.matzip.model.dto.Review;
 import com.study.matzip.model.dto.ReviewSearch;
 import com.study.matzip.model.service.ReviewService;
+import com.study.matzip.security.dto.CustomUserDetails;
 
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -59,10 +59,12 @@ public class ReviewController {
 	}
 
 	@PostMapping("/write")
-	String writeReview(Review review, @RequestParam(required = false) MultipartFile image, HttpSession session,
-			RedirectAttributes redirectAttr) {
-		Member loginUser = (Member) session.getAttribute("loginUser");
-		review.setMno(loginUser.getMno());
+	String writeReview(Review review
+			, @RequestParam(required = false) MultipartFile image
+			, @AuthenticationPrincipal CustomUserDetails loginUser
+			, RedirectAttributes redirectAttr) {
+		int mno = loginUser.getMember().getMno();
+		review.setMno(mno);
 
 		int rno; // 초기값을 넣지 않는다 → catch에서 return을 빠뜨리면 컴파일러가 잡아 준다 (확정 대입)
 		try {
@@ -79,32 +81,36 @@ public class ReviewController {
 	}
 
 	@PostMapping("/{rno}/delete")
-	String deleteReview(@PathVariable int rno, HttpSession session, RedirectAttributes rediAttr) {
-		Member loginUser = (Member) session.getAttribute("loginUser");
-		reviewService.deleteReview(rno, loginUser.getMno());
+	String deleteReview(@PathVariable int rno
+			, @AuthenticationPrincipal CustomUserDetails loginUser
+			, RedirectAttributes rediAttr) {
+		int mno = loginUser.getMember().getMno();
+		reviewService.deleteReview(rno, mno);
 
 		rediAttr.addFlashAttribute("msg", "삭제 완료");
 		return "redirect:/review/list";
 	}
 
 	@GetMapping("/{rno}/edit")
-	String editForm(@PathVariable int rno, HttpSession session, Model model) {
-		Member loginUser = (Member) session.getAttribute("loginUser");
-
-		Review review = reviewService.getReviewForEdit(rno, loginUser.getMno());
+	String editForm(@PathVariable int rno, @AuthenticationPrincipal CustomUserDetails loginUser, Model model) {
+		int mno = loginUser.getMember().getMno();
+		Review review = reviewService.getReviewForEdit(rno, mno);
 		model.addAttribute("review", review);
 
 		return "review/edit";
 	}
 
 	@PostMapping("/{rno}/edit")
-	String editReview(@PathVariable int rno, Review review, @RequestParam(required = false) MultipartFile image,
-			HttpSession session, RedirectAttributes redAttr) {
-		Member loginUser = (Member) session.getAttribute("loginUser");
+	String editReview(@PathVariable int rno
+			, Review review
+			, @RequestParam(required = false) MultipartFile image
+			, @AuthenticationPrincipal CustomUserDetails loginUser
+			, RedirectAttributes redAttr) {
+		int mno = loginUser.getMember().getMno();
 		review.setRno(rno);
 
 		try {
-			reviewService.updateReview(loginUser.getMno(), review, image);
+			reviewService.updateReview(mno, review, image);
 		} catch (InvalidImageException e) {
 			// 8-5: 사용자가 고칠 수 있는 입력 오류 → 다시 수정 폼으로 (튜터 복구)
 			redAttr.addFlashAttribute("msg", e.getMessage());

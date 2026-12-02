@@ -19,6 +19,7 @@
         <form action="${root}/member/login" method="post">
                 <div>이메일 <input type="email" name="email" required></div>
                 <div>비밀번호 <input type="password" name="password" required></div>
+                <div>로그인 상태 유지 <input type="checkbox" name="remember-me"></div>
                 <button>로그인</button>
         </form>
 

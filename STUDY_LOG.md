@@ -1414,7 +1414,7 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - ⏸️ (선택, 안 함) `index.jsp` 배경에 Bing 이미지 / HTTP Interface 🔍 직접 구현
 
 ### 📌 다음 세션 시작점
-**(2026-11-30) M10 완료 ✅ → 다음: M11 Spring Security** (`PLAN.md` M11)
+**(2026-11-30) M10 완료 ✅ → M11 챕터로 이동** (아래 M11의 📌 참고)
 
 다음 세션 시작할 때:
 1. Notion [ Spring Framework ] → **Spring Security pt.1**(요약 페이지 → 상세 페이지) 먼저 읽고, 교육생은 교안을 미리 안 읽었으니 **개념부터 설명**(지난 마일스톤 예제를 안다고 가정하지 말 것)
@@ -1458,4 +1458,234 @@ M2 완료 ✅ (2026-11-17) → **M3 챕터로 이동**. M3 시작 전 확인할 
 - 커밋: M10 변경(10-1·10-2)은 2026-11-29 세션 끝에 로컬 커밋함(푸시는 안 함)
 - 검증: 명령줄에 JDK가 없어 `mvnw`가 안 돌아감 → 테스트는 교육생의 STS JUnit 결과를 기준으로
 
+</details>
+
+---
+
+## M11. Spring Security 기초 — ✅ 완료 (2026-12-01) · Notion: 학습 정리 스레드에서 업로드 예정
+
+> 교안: Notion [Spring Security pt.1] Part A(입문 요약) + Part B 5·6장 · 샘플: FW_11 (⚠️ `SampleDemo/`에 FW_11 zip이 없음 → 의존성은 FW_13 pom으로 확인)
+
+### ✅ 한 일
+- (2026-12-01) 11-1 👀 개념 설명 (Part A 1~4장)
+
+### 📚 배운 개념
+- **지금 맛집 노트의 방식**: 로그인 = `MemberService.login` 비교 → 세션 `loginUser` / 막기 = `LoginCheckInterceptor` / 작성자 = Service mno 비교 403. 문제: 비밀번호 평문, 막을 경로를 손으로 관리 → Security가 표준 방식으로 대신
+- **인증(Authentication)** = 너 누구야(로그인) / **인가(Authorization)** = 해도 돼(권한). 출입증 발급 vs 문 열기, 인증이 먼저. Principal(사용자)·Credentials(비밀번호)·Role/Authority(`ROLE_USER`)
+- **Security는 Filter**: DispatcherServlet 앞의 `SecurityFilterChain`에서 동작 (Interceptor는 MVC 안) → MVC에 닿기 전에 막음. M10 "CORS를 Security로 옮기는 이유"와 연결
+- **인증 흐름**: 인증 Filter → `AuthenticationManager` → `AuthenticationProvider` → `UserDetailsService`(조회) + `PasswordEncoder`(비교) → 성공 시 `SecurityContext`에 저장 (세션 `loginUser` 자리). 우리가 등록하는 건 두 부품
+- **인가**: `AuthorizationFilter`가 URL 규칙(`hasRole`·`authenticated`·`permitAll`)으로 검사. 로그인 안 함 = **302**(로그인 화면), 로그인했지만 권한 없음 = **403**
+
+### 🙋 내 답변과 피드백
+- **(2026-12-01) 11-1 확인 Q**
+  - Q1 `LoginCheckInterceptor`는 인증/인가? → "인증" △ → **인가**에 가까움: 비밀번호 확인 없이 세션 `loginUser` 유무로 접근 허락 결정 = `authenticated()` 규칙과 같음. 진짜 인증은 `MemberController` 로그인 POST + `MemberService.login`. → 인가는 `SecurityFilterChain`(M11), 인증은 `UserDetailsService`+`PasswordEncoder`(M11 연습 → M12 DB)
+  - Q2 로그인한 USER가 ADMIN 주소 → "403" ⭕
+- **(2026-12-01) 11-2 pom 리뷰** — `spring-boot-starter-security` ⭕, `spring-security-test`(test) ⭕, 주석 ⭕. 🔧 세 번째 artifactId `spring-boot-starter-taglibs` → **`spring-security-taglibs`** (groupId `org.springframework.security` = Security 프로젝트 라이브러리라 `spring-security-` 접두사, `spring-boot-starter-`는 Boot 스타터용). 💅 들여쓰기 탭·공백 혼용
+
+### 🛠️ 트러블슈팅
+- **(2026-12-01) `@WithMockUser` 테스트가 전부 302로 실패**: Boot 4에서 Security용 MockMvc 연결이 `spring-boot-security-test`로 분리됨 → `spring-boot-starter-security-test`(test)로 교체. 교훈: Boot 4는 테스트 지원이 모듈별 `-test` 스타터로 나뉨(`webmvc-test`와 같은 패턴), 교안·샘플이 Boot 3식이면 확인 필요
+- **(2026-12-01) `기본 클래스 com.study.matzip.MatzipNoteApplication을(를) 찾거나 로드할 수 없습니다` (ClassNotFoundException)**: pom 세 번째 artifactId를 `spring-starter-taglibs`로 (또 잘못) 고침 → Maven이 못 찾음 → STS 컴파일 중단 → `target/classes/com/study/matzip/` 자체가 없음 → 실행할 class 없음. 교훈: 이 에러는 코드가 아니라 **빌드 실패** 신호 → pom 빨간 줄·Problems 탭부터. 해결: `spring-security-taglibs` + `Maven > Update Project` (+ `Project > Clean`)
+
+- **(2026-12-01) 11-2 관찰** — 교육생: `/` → 로그인 화면, Swagger → 로그인 요구, `/logout` → 로그아웃 확인 화면 ✅ (generated password·`user` 로그인은 보고 없음)
+- **(2026-12-01) 의존성만 넣었는데 왜 전부 막혔나** → Boot 자동 구성(Swagger와 같은 원리): 모든 요청 인증 필요, 기본 `/login`·`/logout`, 사용자 `user` + 실행마다 새 password(메모리). `@ConditionalOnMissingBean` → 같은 종류 빈을 만들면 기본값 대체. 바꿀 빈 표: PasswordEncoder(11-3) / UserDetailsService(11-4→M12) / SecurityFilterChain(11-5)
+- **(2026-12-01) 11-3 설명·명세**: PasswordEncoder = `encode`·`matches`, 평문 저장의 위험, `createDelegatingPasswordEncoder()` = bcrypt + `{bcrypt}` 접두사(방식 교체 쉬움), salt로 매번 다른 암호문 → `matches`로 비교. 👀 RoleHierarchy = ADMIN이 USER 권한 포함 → `hasRole("USER")` 하나로. 명세: `security.config.SecurityConfig`(`@Configuration`+`@EnableWebSecurity`), `passwordEncoder()`, `roleHierarchy()`(`withDefaultRolePrefix().role("ADMIN").implies("USER").build()`). 확인 Q: 재시작 후 브라우저에서 달라지는 것?
+
+- **(2026-12-01) 11-3 `SecurityConfig` 리뷰** — `@Configuration`+`@EnableWebSecurity`, `passwordEncoder()`(`createDelegatingPasswordEncoder()`), `roleHierarchy()`(`withDefaultRolePrefix().role("ADMIN").implies("USER").build()`), import ⭕. 🔧 위치 `com.study.matzip.config` → 명세 `security.config`(M12의 `security.dto`·`security.service`와 모으기, Refactor > Move). 교육생 관찰 "로그인 과정이 없어졌다" → 이 코드 때문 아님(SecurityFilterChain 미변경 = 기본값 유지). 추정: **devtools가 재시작 시 세션을 저장·복원** → 아까 `user` 로그인 세션 유지. 확인 요청: 시크릿 창, generated password 여전히 출력?, (선택) `user` 로그인 시 PasswordEncoder 빈 때문에 실패 가능성
+
+  - 확인: 세션 지우니 다시 로그인 요구 ✅ (devtools 세션 복원이 원인이었음), `security.config`로 이동 ✅ → **11-3 완료**
+- **(2026-12-01) 11-4 설명·명세**: `UserDetailsService.loadUserByUsername` → `UserDetails`(아이디, 암호화된 비밀번호, 권한) → `PasswordEncoder.matches`. 이 빈을 만들면 기본 `user`·generated password 사라짐. `User.builder().username().password(encode 필수, 평문이면 "no PasswordEncoder mapped for id null").roles()(ROLE_ 자동).build()`. 명세: `userDetailsService(PasswordEncoder passwordEncoder)` → `InMemoryUserDetailsManager(user@matzip.com/1234 USER, admin@matzip.com/1234 ADMIN)`. 테스트 `security.UserDetailsServiceTest`(`@SpringBootTest`) `loadUser_admin()`: notNull / matches / ROLE_ADMIN(stream anyMatch). 확인: JUnit, generated password 사라짐, user@matzip.com 로그인(화면 로그인 상태는 M12에서 연결)
+
+- **(2026-12-01) 11-4 `userDetailsService` 리뷰** — (교육생 "사용자 2명 어떻게 넣어?" → 3단계 가이드: UserDetails 변수 + User.builder 체인 / admin 같은 방식 / 생성자에 user, admin) → 작성: `UserDetails admin/user = User.builder().username().password(passwordEncoder.encode("1234")).roles().build()`, `new InMemoryUserDetailsManager(admin, user)`, import ⭕ **수정 없음**. 💅 user 블록 들여쓰기 한 칸 더. `security/UserDetailsServiceTest.loadUser_admin()`(notNull / matches / ROLE_ADMIN)은 **교육생 요청으로 튜터 작성** → STS JUnit 결과·generated password 사라짐 확인 대기. 선택 실험: ROLE_USER 검사 추가 시 실패(RoleHierarchy는 해석 규칙)
+
+  - → 교육생 STS JUnit: `UserDetailsServiceTest` **통과** ✅ **11-4 완료**
+- **(2026-12-01) 11-5 설명·명세** (교안 6-3·6-6·6-7): `SecurityFilterChain` = 기본값 대신 우리 규칙, `HttpSecurity` 메서드 = 필터 스위치(authorizeHttpRequests→AuthorizationFilter, formLogin, logout). ① 위에서부터 처음 맞는 규칙 하나(구체적→넓은, `anyRequest()` 맨 끝) ② 직접 만들면 기본 기능 꺼짐 → `formLogin`·`logout`을 `Customizer.withDefaults()`로 다시 켜기. 명세: `securityFilterChain(HttpSecurity http) throws Exception` → `/review/write`, `/review/*/edit`, `/review/*/delete` → `hasRole("USER")` / `anyRequest().permitAll()` / formLogin·logout withDefaults / `http.build()`. 확인: `/`·목록·Swagger 200, `/review/write` → `/login`, user 로그인 후 write 화면. ⚠️ POST 폼·Swagger 쓰기 요청은 **CSRF로 403**(M12), 화면 로그인 표시는 세션 `loginUser` 기준이라 안 바뀜
+
+- **(2026-12-01) 11-5 `securityFilterChain` 리뷰** — `requestMatchers(3개).hasRole("USER")` → `anyRequest().permitAll()`(맨 끝) → formLogin·logout withDefaults → `http.build()` **수정 없음 ⭕**. 브라우저 확인 대기
+
+  - 브라우저: 비로그인 `/review/write` → Security `/login` ✅ → user 로그인 후 `/review/write` → **`/member/login`(옛 로그인창)** → 원인: 문지기 2명. ① Security Filter는 `SecurityContext` 보고 통과 ② `LoginCheckInterceptor`는 세션 `loginUser`를 봄(Security 로그인은 안 넣음) → redirect. **11-5 완료**
+- **(2026-12-01) 11-6 명세**: `WebConfig`에서 `addInterceptor(loginCheckerInterceptor)...order(1)` 문장과 필드 삭제, `LoggingInterceptor`는 유지, 클래스 파일은 M12에서 정리. 확인: 로그인 후 write 화면 열림, 등록 시 CSRF 403. Controller는 아직 세션 `loginUser`로 mno → M12 `@AuthenticationPrincipal`
+
+- **(2026-12-01) 11-6** — 교육생: `WebConfig`의 `LoginCheckInterceptor` 필드·등록 문장을 **주석 처리** ⭕ (LoggingInterceptor 유지). 삭제는 M12에서 클래스와 함께. 브라우저 확인(로그인 후 write 화면, 등록 시 403)은 보고 없음
+- **(2026-12-01) 11-7 명세**: `security/SecurityConfigTest` `@SpringBootTest`+`@AutoConfigureMockMvc`(`org.springframework.boot.webmvc.test.autoconfigure`). `anonymous_access()`(/ 200, /review/list 200, /review/write 3xx) / `user_canWrite()` @WithMockUser USER 200 / `admin_canWrite()` ADMIN 200(RoleHierarchy) / `guest_forbidden()` GUEST 403. **테스트 코드는 교육생 요청으로 튜터 작성**(@AutoConfigureMockMvc 패키지 4.1.x jar에서 확인). JUnit 결과 대기 → 다음: 전체 테스트 돌려 깨지는 것 원인 보기
+
+- **(2026-12-01) 11-7 1차 실행**: `anonymous_access`만 통과, `@WithMockUser` 3개 실패. 원인: **Boot 4는 MockMvc ↔ Security 테스트 연결(SecurityMockMvc customizer)을 `spring-boot-security-test` 모듈로 분리** → `spring-security-test`만으로는 `@WithMockUser` 정보가 Filter에 안 넘어감 → 302. (튜터 안내 실수: 교안·샘플의 Boot 3식 의존성을 그대로 안내) 해결: pom의 `spring-security-test`를 **`org.springframework.boot:spring-boot-starter-security-test`(test)** 로 교체 (= spring-security-test + spring-boot-security-test, Maven Central 4.1.2 pom 확인)
+
+  - → pom 교체 후 `SecurityConfigTest` **4개 모두 통과** ✅. 다음: 전체 테스트 실행, 실패 클래스·메서드·Failure Trace 첫 줄 보고 요청(예상: `@WebMvcTest` 슬라이스는 `SecurityConfig`(@Configuration)를 안 띄워 Boot 기본 보안 = 모든 요청 인증 + CSRF)
+
+- **(2026-12-01) 11-7 전체 테스트: 16개 실패** = `ReviewControllerTest` 5 + `ReviewRestControllerTest` 11 (`@WebMvcTest` 전부). 원인: 슬라이스는 `SecurityConfig`(@Configuration)를 안 띄움 → Boot 기본 보안(모든 요청 인증 + CSRF) → GET 401/302, 쓰기 403, `sessionAttr("loginUser")`는 Security가 모름. `@SpringBootTest`(DAO·Service)는 HTTP 요청이 아니라 무관. 처방(M11 임시): 두 클래스에 **`@AutoConfigureMockMvc(addFilters = false)`** → Filter(Security) 없이 컨트롤러 로직만 검사, 보안 규칙은 `SecurityConfigTest`. M12에서 컨트롤러를 `@AuthenticationPrincipal`로 바꿀 때 제거 + `user(...)`·`csrf()`로 전환
+
+  - 교육생: `addFilters = false` 추가 → 실패 16 → **1** (`ReviewControllerTest.write_notLoggedIn_redirectToLogin`). 원인: 이 테스트는 `LoginCheckInterceptor`의 `/member/login` redirect를 검사하던 것 → Interceptor 제거(11-6) + Filter 끔 → 컨트롤러까지 들어가 `loginUser` null → NPE → 500. "역할이 끝난 테스트": 비로그인 차단은 Security가 하고 `SecurityConfigTest.anonymous_access`가 검사 → **삭제** 지시. REST `write_notLoggedIn_unauthorized`(401)는 컨트롤러가 직접 null 검사라 통과(M12에서 정리)
+
+  - 교육생: 테스트 삭제 → **전체 테스트 통과** ✅ **11-7 완료, M11 실습 완료**
+- **(2026-12-01) M11 셀프 체크** (5문항)
+  - Q1 (a) 비로그인 /review/write, (b) GUEST → "(a) 인증 302 (b) 인가 403" ⭕
+  - Q2 `formLogin` 빼먹으면? → "모르겠다" → 로그인 화면·`POST /login` 처리 필터가 없음 → 보낼 곳이 없어 403. 직접 만든 체인엔 `http.xxx()`로 켠 필터만, 기본 설정은 `@ConditionalOnMissingBean`으로 통째로 빠짐 → withDefaults로 다시 켬
+  - Q3 `anyRequest().permitAll()` 다음 `requestMatchers` → "들어가짐, permitAll이 먼저라서" ⭕ (실제로는 anyRequest 뒤 규칙은 시작 시 에러)
+  - Q4 encode 없이 password → "안 됨, encode해야 하고 matches로 비교" △ → 이유: `{bcrypt}` 접두사 없음 → "no PasswordEncoder mapped for id null" / salt로 매번 다른 암호문 + 단방향이라 equals 불가
+  - Q5 Filter 장점 + 문지기 → "더 앞단에서 막는다, 문지기 2명이라 2번 로그인" △ → 보충: 모든 요청(정적·JSP)을 MVC 전에, 검증된 표준(로그인·세션·CSRF·암호화). 두 문지기가 **다른 출입증**(`SPRING_SECURITY_CONTEXT` vs `loginUser`)
+  - 결과: ⭕2 △2 ❌1
+
+### ❓ 내가 한 질문
+- **(2026-12-01) 로그인 처리를 Filter로 막으면 좋은 점?** → ① MVC 전에 끊음(비로그인 큰 파일 업로드를 multipart 해석 전에 차단) ② DispatcherServlet을 안 거치는 요청까지 모든 요청을 한 규칙 표로(addPathPatterns 누락 위험 없음) ③ 로그인·로그아웃·CSRF·세션·Remember-Me·302/403이 체인으로 이미 구성(직접 만들면 누락) ④ 관심사 분리(WebConfig=MVC, SecurityConfig=보안, 컨트롤러는 로그인 확인 안 함). 단점: Advice가 못 잡음, 메서드 단위는 모름 → 메서드 보안(M12). 실무: 로그인·권한 = Security, 로그 등 = Interceptor
+- **(2026-12-01) Security의 로그인 정보는 어디에 저장되나?** → ① 계정 목록(비교 대상): 지금 `InMemoryUserDetailsManager` = 서버 메모리 → M12에서 member 테이블 ② 로그인 상태: `Authentication`(principal, authorities) → `SecurityContext` → 요청 처리 중엔 `SecurityContextHolder`(ThreadLocal), 요청 사이엔 **세션 `SPRING_SECURITY_CONTEXT`**, 브라우저는 `JSESSIONID`. 매 요청 Filter가 세션에서 꺼내 올리고 끝나면 비움. 옛 `loginUser`와 비교표. 설명되는 것: 로그인 후 `/member/login`, 쿠키 삭제·시크릿 창, devtools 세션 복원
+- **(2026-12-01) `securityFilterChain` 코드 한 줄씩?** → `authorizeHttpRequests(authorize -> ...)` = AuthorizationFilter 규칙(람다: 규칙 적는 종이) / `requestMatchers(3개)` = 대상(`*` 한 칸, `**` 여러 칸, GET·POST 모두) / `hasRole("USER")` = 조건(ROLE_ 자동, 계층) / `anyRequest().permitAll()` = 나머지 누구나, 맨 끝 / `formLogin(withDefaults())` = UsernamePasswordAuthenticationFilter, GET·POST `/login` / `logout(withDefaults())` = LogoutFilter, `/logout` 확인 화면 / `http.build()` = 체인 완성
+- **(2026-12-01) 그렇다면 Interceptor `postHandle()`이 수행되나?** → ❌ 건너뜀(컨트롤러가 **정상으로** 끝났을 때만). preHandle ✅ → 💥 → postHandle ⏭️ → 예외 핸들러 ✅ → afterCompletion ✅(ex = null, 핸들러가 처리했으니). 못 잡은 예외일 때만 ex에 값. M9에서 `LoggingInterceptor`가 postHandle을 지우고 pre + afterCompletion만 둔 이유
+- **(2026-12-01) Service에서 예외가 나면 ExceptionHandler로 던지나?** → 결과적으로 거기로 가지만, Service는 그냥 `throw`. 예외는 자바 규칙대로 **호출의 반대 방향으로** 올라감(Service → Controller → DispatcherServlet) → DispatcherServlet이 맞는 `@ExceptionHandler`를 **찾아서 넘김**. ① Service는 누가 처리할지 모름(부른 컨트롤러 패키지에 따라 Mvc/Rest 핸들러) ② 중간 try-catch가 잡으면 거기서 끝 ③ 처리를 한 곳에 모아 Controller가 깔끔(M8)
+- **(2026-12-01) (예외) Handler는 프레임워크 어느 단계에?** → "handler" = 컨트롤러 메서드(M9 `Object handler`)와 구분. 예외 핸들러는 **DispatcherServlet 안, 컨트롤러가 예외를 던진 직후의 HandlerExceptionResolver 단계**: 1) `@ExceptionHandler`(@(Rest)ControllerAdvice) 2) 예외 클래스 `@ResponseStatus` 3) Spring 기본 처리. 못 잡으면 컨테이너 → `/error`(BasicErrorController). 전체: Filter(Security) → DispatcherServlet → HandlerMapping → Interceptor pre → Controller → 💥 → ★예외 핸들러 → 렌더링 → afterCompletion → (못 잡으면 /error). Security 403을 Advice가 못 잡는 이유, afterCompletion ex가 null인 이유(M9)와 연결
+- **(2026-12-01) `MvcExceptionHandler` 없이 `error/403.jsp`만 있으면 ForbiddenException 때 자동으로 가나?** → 지금은 ❌ `500.jsp`. Boot `/error`(BasicErrorController)는 **상태 코드**로 `error/403` → `error/4xx` → Whitelabel 순으로 찾음. `ForbiddenException`은 평범한 RuntimeException이라 500 취급. 클래스에 `@ResponseStatus(HttpStatus.FORBIDDEN)`를 붙이면 자동으로 403.jsp. 차이: 그 경우 `msg` 없음(Boot 값 status·error·path, message는 기본 숨김), 로그 없음, 화면/REST 구분 없음 → 핸들러를 만든 이유. 보충(정정): Security 403은 `sendError(403)` → Boot `/error`가 이어받아 `error/403.jsp`가 뜰 수 있음(`@ControllerAdvice`는 안 거침)
+- **(2026-12-01) GET 빼고 다 막힌 상태?** → CSRF 토큰 없는 POST·PUT·PATCH·DELETE가 403. 예외: Security 기본 `/login`·`/logout` 화면은 토큰 자동 포함. 메서드 금지가 아니라 "토큰 확인 실패로 거절"
+- **(2026-12-01) `RestExceptionHandler.handleForbiddenException`은 REST용인가?** → ⭕ `basePackageClasses = ReviewRestController.class` → restcontroller 패키지만, JSON ProblemDetail. 화면 쪽은 `MvcExceptionHandler` → `error/403`. 던지는 곳: `ReviewServiceImpl` 작성자 아님. ⭐ Security 403(CSRF·hasRole)은 **Filter에서** 응답을 끝내서 `@(Rest)ControllerAdvice`(DispatcherServlet 안)가 못 잡음. Security = 주소에 들어올 자격(role), Service = 이 리뷰의 주인인지 → Service 검사는 계속 필요. Security 403 응답 모양 바꾸기는 M13 `SecurityExceptionHandlingFilter`
+- **(2026-12-01) 지금은 GET 요청만 되나?** → 정확히는 **POST·PUT·PATCH·DELETE는 CSRF 토큰 없으면 403**, GET·HEAD·OPTIONS는 검사 안 함. CSRF = 쿠키 자동 첨부를 악용해 악성 페이지가 로그인 사용자 이름으로 POST(form POST는 CORS도 못 막음). 방어: 서버가 화면에 예측 불가 토큰(`_csrf`) → 쓰기 요청에서 확인. Security 기본 `/login`은 토큰 자동 포함이라 ✅, 우리 JSP form·Swagger·fetch 쓰기는 ❌ 403. GET으로 데이터를 바꾸면 안 되는 이유. M12에서 정리(교안: csrf 비활성화 + 토큰은 설명)
+- **(2026-12-01) `RoleHierarchyImpl...role("ADMIN").implies("USER")`는 ADMIN에게 USER 권한을 부여하나?** → 결과적으로 ⭕, 하지만 사용자에게 `ROLE_USER`를 실제로 붙이는 게 아니라 **권한 검사 때 해석 규칙**. admin의 `getAuthorities()`는 `ROLE_ADMIN`만, `hasRole("USER")` 검사는 계층으로 확장해 통과. `withDefaultRolePrefix()` = ROLE_ 자동, implies = 포함(ADMIN ⊃ USER, 반대는 아님)
+- **(2026-12-01) 세션 초기화는?** → ① `/logout` ② 브라우저 `JSESSIONID` 쿠키 삭제(F12 Application > Cookies) 또는 **시크릿 창** ③ 서버 완전 정지 후 재실행(devtools가 저장한 세션), 필요하면 Project > Clean
+- **(2026-12-01) password는 Console에 나오는데 아이디는?** → 기본 사용자 아이디는 항상 `user`로 고정이라 출력 안 함. 비밀번호만 실행마다 새로 생성돼 출력
+
+### ⏭️ 남은 일
+- [x] 11-1 👀 개념 (2026-12-01)
+- [x] 11-2 의존성 (security, security-test, taglibs) + 설정 없이 실행 (2026-12-01)
+- [x] 11-3 `SecurityConfig` + `PasswordEncoder` + 👀 `RoleHierarchy` (2026-12-01)
+- [x] 11-4 메모리 사용자 + 조회 테스트 (2026-12-01)
+- [x] 11-5 `SecurityFilterChain` 맛집 노트 규칙 (2026-12-01)
+- [x] 11-6 `LoginCheckInterceptor` 등록 해제 (2026-12-01, 주석 처리)
+- [x] 11-7 테스트 (302/200/403) (2026-12-01, SecurityConfigTest 4개 + @WebMvcTest addFilters=false + 역할 끝난 테스트 1개 삭제, 전체 통과)
+- [x] 셀프 체크 (2026-12-01, ⭕2 △2 ❌1)
+- [ ] Notion 업로드 → 학습 정리 스레드 담당
+
+### 📌 다음 세션 시작점
+**(2026-12-01) M11 완료 ✅ → M12 챕터로 이동** (아래 M12의 📌, M11 정리 목록은 아래 그대로 유효)
+
+다음 세션 시작할 때:
+1. Notion **Spring Security pt.2** 먼저 읽고 개념부터 설명 (교육생은 교안 미리 안 읽음, 지난 마일스톤 안다고 가정 말 것)
+2. M11이 남긴 "반쯤 바뀐 상태" 정리 목록
+   - `InMemoryUserDetailsManager`(user@matzip.com / admin@matzip.com) → `CustomUserDetailsService`(member 테이블)로 교체 (UserDetailsService 빈 2개 금지)
+   - Controller·JSP의 세션 `loginUser` → `@AuthenticationPrincipal` / sec 태그
+   - `ReviewRestController.write()` 등의 직접 `loginUser == null` 401 검사 정리
+   - CSRF: 우리 JSP form은 토큰이 없어 POST 403 (교안: csrf 비활성화 + 토큰 설명)
+   - 테스트: `ReviewControllerTest`·`ReviewRestControllerTest`의 `@AutoConfigureMockMvc(addFilters = false)` 제거 → `user(...)`·`csrf()`로
+   - `WebConfig`의 주석 처리된 `LoginCheckInterceptor` 줄과 클래스 파일 삭제
+   - `UserDetailsServiceTest`는 DB 사용자 기준으로 수정
+3. Boot 4 테스트 의존성: Security MockMvc 연결은 `spring-boot-starter-security-test`(이미 교체함)
+- 커밋: M11 변경은 아직 커밋 안 함(교육생 요청 시. 이전처럼 main에 커밋 후 푸시, Claude 서명 없음, `application.properties` 줄바꿈 변경은 제외)
+
+---
+
+## M12. DB 회원으로 Security 로그인 — ✅ 완료 (2026-12-02 · 12-01 시작) · Notion: 학습 정리 스레드에서 업로드 예정
+
+> 교안: Notion [Spring Security pt.2] (TODO 07~13) · 샘플: FW_11 (⚠️ zip 없음)
+
+### ✅ 한 일
+- (2026-12-01) M12 큰 그림 설명 + 12-1-① 명세
+
+### 📚 배운 개념
+- **M12 변화표**: 계정 메모리 → member 테이블 / 비밀번호 평문 → bcrypt / 로그인 화면 Security 기본 → 우리 login.jsp / 로그인 처리 Controller+`MemberService.login` → Security / 상태 `loginUser` → `SPRING_SECURITY_CONTEXT` / 컨트롤러 `getAttribute` → `@AuthenticationPrincipal` / JSP `${loginUser}` → sec 태그
+- **`CustomUserDetails`** = Member를 감싸 `UserDetails`(아이디·비밀번호·권한) 모양으로 보여 주는 어댑터 / **`CustomUserDetailsService`** = `loadUserByUsername(email)` → MemberDao 조회 → CustomUserDetails. 비밀번호 비교는 Security
+- 준비 재료 2개: role 컬럼(권한), 비밀번호 암호화
+
+### 🙋 내 답변과 피드백
+- **(2026-12-01) 12-1-① 명세**: `ALTER TABLE member ADD role VARCHAR(10) NOT NULL DEFAULT 'USER'`(교육생 Workbench 실행) + 본인 테스트 계정 ADMIN `UPDATE` + `schema.sql`·`Member.role` 반영. 값은 ROLE_ 없이 USER/ADMIN
+
+- **(2026-12-01) 12-1-① 리뷰** — (교육생 요청으로 ALTER/UPDATE **문법 예시**(review.view_count 예) 제공) DB role 추가 ✅, `Member.role` ⭕. 🔧 `schema.sql`: 맨 위 `DROP DATABASE IF EXISTS matzip;` 추가 → 제거(실행하면 전체 데이터 삭제, 자동 실행 설정은 없음 확인) / 끝에 붙인 `ALTER TABLE member ADD role ...` → `CREATE TABLE member` 안으로(schema.sql = 처음부터 만들 때의 최종 모양, ALTER는 기존 DB 변경용). ADMIN 지정·SELECT 결과 대기
+
+  - 교육생: ADMIN 계정 `wook@matzip.com`(평문 123)을 INSERT로 추가 (1차: `VALUES` 빠짐 + 컬럼 목록 없음 → 설명). schema.sql 수정 2개는 아직
+- **(2026-12-01) 12-1-② 명세**: 평문이면 `{bcrypt}` 없어 전원 로그인 실패 → 일괄 암호화. `MemberDao.selectAll()`(List<Member>)·`updatePassword(Member)`(int) + member.xml(select / update WHERE mno). `security/PasswordEncodingTest.encodeAllPasswords()`(`@SpringBootTest`): `{`로 시작하면 건너뛰고, **각자 현재 평문을 encode**(교안은 전원 1234 → 우리는 원래 비밀번호 유지 + 재실행 안전). Q: 왜 `@Transactional`을 붙이면 안 되나? 확인: SELECT로 `{bcrypt}` 확인
+
+  - 교육생: `MemberDao.selectAll()`·`updatePassword(Member)` + member.xml ⭕. 🔧 `updatePassword` SQL `SET password = #{password};` → **세미콜론 제거**(MyBatis는 한 문장으로 보냄 → 지금은 문법 에러, allowMultiQueries였다면 WHERE 없는 UPDATE로 전원 비밀번호 덮어쓰기). `PasswordEncodingTest`는 **교육생 요청으로 튜터 작성**(건너뛰기·각자 평문 encode·전원 {bcrypt} assert, @Transactional 없는 이유 주석). 실행·SELECT 확인 대기
+
+  - 교육생: `;` 제거 후 실행 → DB 비밀번호 전부 암호문 확인 ✅ (기존 회원 해결)
+- **(2026-12-01) 12-1-③ 명세**: `MemberServiceImpl`에 `private final PasswordEncoder passwordEncoder;`(@RequiredArgsConstructor 생성자 주입) + `signUp()`의 중복 검사 뒤·insert 앞에서 `setPassword(encode(...))`(중복이면 느린 암호화 불필요). 생각 Q: 암호문이면 로그에 남겨도 되나? 확인: `MemberServiceTest`(login 테스트는 12-2에서 정리)
+
+  - 교육생: `private final PasswordEncoder passwordEncoder` + 중복 검사 뒤 `encodedPassword` → `setPassword` ⭕ **수정 없음**
+  - 생각 Q "암호문은 로그에 남겨도 되나?" → "남겨도 될 것 같다, match할 때 암호화를 푸는 값이 매번 달라지니까" ❌ → **남기지 않음**. 오해 정정: bcrypt는 단방향(복호화 없음), `matches` = 암호문 안의 salt로 입력값을 똑같이 encode해 비교(`{bcrypt}$2a$10$` + salt 22자 + 해시 31자). 남기면 안 되는 이유: 오프라인 대입 공격(약한 비밀번호 123은 금방), 로그는 퍼지고 접근 제한이 약함 → 평문·암호문 모두 로그·화면·응답에 금지
+
+  - 교육생: `MemberServiceTest` 전부 통과 → **12-1 완료**. ⚠️ `login_success`는 **우연한 통과**: signUp이 같은 객체 `setMem`의 비밀번호를 암호문으로 바꿈 → login에 암호문을 넘겨 equals 통과. 실제 평문 입력이면 실패 = `MemberService.login`은 쓸모없어짐. 교훈: 초록불이어도 무엇을 넘기는지 확인
+- **(2026-12-01) 12-2-① 명세**: `security.dto.CustomUserDetails implements UserDetails`(@Data, @RequiredArgsConstructor, `@NonNull Member member`) — `getUsername()`=email, `getPassword()`, `getAuthorities()`=`SimpleGrantedAuthority("ROLE_"+role)` (role null 체크). `security.service.CustomUserDetailsService implements UserDetailsService`(@Service, MemberDao) — `loadUserByUsername`: selectByEmail → null이면 `UsernameNotFoundException` → `new CustomUserDetails(member)`. 비밀번호 비교는 Security. ⚠️ 빈 2개 상태라 서버 실행은 다음 단계 후
+
+- **(2026-12-01) 12-2-① 리뷰** — `CustomUserDetailsService` **수정 없음 ⭕**. `CustomUserDetails`: 👍 구조·getPassword·ROLE_·import. 🔧 `getUsername()`이 `getName()` → **`getEmail()`**(로그인 아이디 = 사용자 찾는 열쇠, P.K 역할. 이름이면 Remember-Me 재조회 실패, 이름은 중복 가능) / 🔧 `role != ""` → 문자열은 `!=`가 주소 비교 → `!role.isBlank()`(isEmpty) / 💅 변수 `role` 재사용
+
+- **(2026-12-01) 12-2-② InMemory 빈 사용 중지** — 교육생이 `SecurityConfig.userDetailsService()`를 주석 처리(처음엔 STS 미저장 → 저장 요청), 설명 주석은 **교육생 요청으로 튜터 작성**(CustomUserDetailsService가 대신, 빈 2개 금지, 비교는 passwordEncoder, M12 끝에 블록·import 정리). 다음: DB 계정(wook@matzip.com/123) 로그인 확인, 틀린 비밀번호 ?error, 옛 메모리 계정 실패. `UserDetailsServiceTest`는 admin@matzip.com이라 실패 예정 → DB 계정 기준으로 수정
+
+  - 2차 리뷰: `getUsername()` → `getEmail()` ⭕. 🔧 `role != null && role.isEmpty()` → **`!` 빠짐**(비어 있을 때만 추가 = USER/ADMIN은 권한 0개 → 로그인은 되지만 hasRole("USER")에서 403). 💅 `member.getRole()` 대신 변수 `role`
+
+  - → `UserDetailsServiceTest` 2개 통과 ✅ (교육생이 비밀번호를 실제 값 "111"로 수정, 주석은 123 그대로) **12-2 완료**
+- **(2026-12-02) 12-3 명세** (교안 6장): 화면은 우리(`GET /member/login` 유지), 처리는 Security(필터가 컨트롤러 전에 가로챔). ① SecurityConfig: `csrf(disable)`(우리 form에 토큰 없음, 실무는 csrfInput), `formLogin(loginPage·loginProcessingUrl "/member/login", usernameParameter "email", failureUrl "/member/login?error", defaultSuccessUrl "/", permitAll)`, `logout(logoutUrl "/member/logout", invalidateHttpSession, logoutSuccessUrl "/")` ② MemberController: POST login·logout 삭제, `loginForm(@RequestParam(required=false) String error, Model)` → "error" 문구 (`?error`는 빈 문자열) ③ login.jsp 그대로(생각 Q: 왜?). 확인 4가지, index.jsp 로그인 표시는 12-4
+
+- **(2026-12-02) 12-3 리뷰** — `csrf(disable -> disable.disable())`, formLogin(loginProcessingUrl·usernameParameter·failureUrl·defaultSuccessUrl·permitAll), logout(logoutUrl·invalidateHttpSession·logoutSuccessUrl), `loginForm(error, Model)`, POST login·logout 주석 처리 + "Spring Security로 대체" ⭕. 🔧 `loginPage("member/login")` → **`/` 빠짐**("LoginPage must begin with '/'"로 시작 실패 또는 상대 경로). 생각 Q 답: login.jsp는 action·method가 loginProcessingUrl과, input name이 usernameParameter("email")·기본 password와 같아서 그대로 동작 = 화면 그대로, 받는 쪽만 컨트롤러 → Security
+
+  - → `/` 수정 후 `/review/write` → **우리 login.jsp** 도착 ✅ (나머지 3개 확인 요청)
+- **(2026-12-02) 12-3 마무리 명세**: `MemberServiceImpl.login()` + 인터페이스에 `@Deprecated`, 본문 `throw new UnsupportedOperationException("로그인은 Spring Security가 처리합니다 ...")`(교안은 RuntimeException, 이름으로 뜻이 드러나는 쪽). `MemberServiceTest`의 login 테스트 3개 삭제(UserDetailsServiceTest·SecurityConfigTest가 대체). 다음 12-4
+
+  - 교육생: MemberServiceTest 통과. `MemberServiceImpl.login()`에 `@Deprecated`만 붙음 → 본문 UnsupportedOperationException 교체·인터페이스 @Deprecated 남음
+- **(2026-12-02) 12-4-① 명세** (교안 7-1): Security 로그인엔 세션 `loginUser`가 없음 → 컨트롤러 NPE. `@AuthenticationPrincipal CustomUserDetails loginUser`(비로그인이면 null) → `loginUser.getMember().getMno()`. 대상 7곳: ReviewController(writeReview·deleteReview·editForm·editReview, null 검사 불필요 = URL 규칙), ReviewRestController(write·update·delete, `/api/**`는 permitAll이라 401 null 검사 유지 → M13). 테스트(sessionAttr)는 12-4 마지막에 정리
+
+- **(2026-12-02) 12-4-① 1차 리뷰** — `ReviewController` 4곳 ⭕(지역 변수 `mno`로 꺼냄, import, null 검사 없음), MemberService 인터페이스 @Deprecated ⭕. 💅 파라미터 줄바꿈 스타일 editForm만 다름. 남은 것: `ReviewRestController` 3곳(401 null 검사 유지), 안 쓰는 import(HttpSession·Member), `login()` 본문 교체
+
+- **(2026-12-02) 12-4-② 명세** (교육생 관찰 "로그인했는데 메인에 로그인 버튼" → index.jsp가 세션 `loginUser`를 봄): sec taglib(`http://www.springframework.org/security/tags`), `<sec:authorize access="isAuthenticated() / !isAuthenticated()">`, `<sec:authentication property="principal.member.name|mno" var>`(principal = CustomUserDetails). index.jsp: c:choose → authorize 2개, `${name}`, 로그아웃 form 그대로. detail.jsp: `loginMno` 꺼내 c:if 비교. 화면 숨김은 보안 아님(서버 URL 규칙 + Service 403)
+
+- **(2026-12-02) 12-4-② index.jsp 리뷰** — 🔧 두 `access` 조건이 **뒤바뀜**(isAuthenticated 안에 로그인 링크, !isAuthenticated 안에 환영·로그아웃) → 로그인 전엔 principal이 문자열 "anonymousUser"라 `principal.member.name`에서 에러 가능, 로그인 후엔 로그인 링크. 처방: access 값만 서로 교체. 👍 taglib, `sec:authentication ... var="name"`, 로그아웃 form 유지, 옛 코드를 JSP 주석(`<%-- --%>`, 실행·전송 안 됨)으로 보관
+
+- **(2026-12-02) 12-4-①② 리뷰** — index.jsp access 교정 ⭕, ReviewRestController 3곳(@AuthenticationPrincipal, 401 유지, mno) ⭕. detail.jsp 🔧 ① `principal.member.nmo` 오타 → mno ② `<sec:authentication>`을 **감싸는 태그로 씀** → 이 태그는 body를 그리지 않고 var는 닫힐 때 설정 → 버튼이 영영 안 보임 → `.../>` 한 줄로 먼저 꺼내고 아래에 c:if. 👍 isAuthenticated()로 감싼 것. 남은 정리: 안 쓰는 import(HttpSession·Member), login() 본문
+
+  - → detail.jsp 수정 ⭕(mno, 한 줄 authentication + 아래 c:if), ReviewController import 정리 ⭕. (ReviewRestController import·login() 본문은 아직)
+- **(2026-12-02) 12-4-③ 명세**: 테스트의 `sessionAttr("loginUser")` 6곳(ReviewControllerTest 51·88, ReviewRestControllerTest 95·204·227·239) → `.with(user(new CustomUserDetails(loginUser)))`(SecurityMockMvcRequestPostProcessors.user, SecurityContext에 우리 principal). **결정 변경**: `addFilters = false`는 유지(지우면 슬라이스엔 기본 보안 → 비로그인 GET까지 깨짐, 이 테스트 = 컨트롤러 로직 / URL 규칙 = SecurityConfigTest. 필터 꺼도 user()는 SecurityContext에 직접 넣어 @AuthenticationPrincipal 동작). 주석 수정. 확인: 전체 테스트 전/후 비교
+  - 고치기 전 전체 테스트: **6개 실패** = sessionAttr 6곳과 정확히 일치. 예상 메시지: 화면 테스트는 null → NPE → 500, REST는 null 검사 → 401
+  - 6곳 `user(new CustomUserDetails(loginUser))` 전환 + import + addFilters 설명 주석은 **교육생 요청으로 튜터 수정**. 비로그인 테스트는 그대로(null → 401).
+  - ❌ 여전히 6개 실패 → **튜터 안내 오류 정정**: `user()`는 세션 저장소에 넣고 `SecurityContextHolderFilter`가 꺼내 주길 기다림 → addFilters=false면 꺼내 줄 Filter 없음 → principal null. 수정(튜터): 두 테스트에 헬퍼 `loginAs(Member)`(RequestPostProcessor 안에서 `TestSecurityContextHolder.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(CustomUserDetails, null, authorities))`, 테스트마다 자동 정리) → `.with(loginAs(loginUser))`. → **전체 테스트 통과** ✅ **12-4 완료**
+
+- **(2026-12-02) 작은 정리 2개** — ReviewRestController 안 쓰는 import 제거 ⭕, `login()` 본문 → `UnsupportedOperationException("로그인은 Spring Security가 처리")` ⭕ (💅 메시지에 CustomUserDetailsService 언급 제안)
+- **(2026-12-02) 12-5 명세** (교안 8장): JSESSIONID는 브라우저 종료 시 사라짐 → `remember-me` 쿠키(유효기간) → `RememberMeAuthenticationFilter`가 자동 로그인(쿠키 속 이메일로 loadUserByUsername 재호출 = getUsername()이 이메일이어야 하는 이유). `http.rememberMe(c -> c.tokenValiditySeconds(60))`, login.jsp 체크박스 `name="remember-me"`. 확인: 일반 창, 쿠키 2개, 브라우저 완전 종료 후 1분 안/후, 체크 안 하면 쿠키 없음
+
+  - → 교육생: Remember-Me 전부 정상 동작(쿠키 2개, 종료 후 1분 내 자동 로그인, 만료 후 로그인 화면) ✅ **12-5 완료**
+- **(2026-12-02) 12-6 👀 메서드 보안 설명** (교안 9장): `@EnableMethodSecurity(securedEnabled, prePostEnabled)`. `@Secured("ROLE_ADMIN")`(전체 이름) / `@PreAuthorize`(실행 전, SpEL, `#파라미터`) / `@PostAuthorize`(실행 후, `returnObject`, 조회에만 안전). 권한 없으면 403. URL 규칙 = 큰 단위·한 곳, 메서드 보안 = 세밀. 맛집 노트의 작성자 검사는 DB 조회가 필요해 Service if가 자연스러움 → 바꾸지 않음. 선택 🔍 GET /admin + @Secured + 테스트(안 함)
+  - 확인 Q1 `@Secured("ADMIN")`이면 ADMIN 통과? → "통과" ❌ → 글자 그대로 비교, 권한은 "ROLE_ADMIN" → 403. hasRole만 ROLE_ 자동. Q2 삭제에 @PostAuthorize → "실행 후 검사라 false여도 삭제됨" ⭕ **12-6 완료**
+- **(2026-12-02) M12 셀프 체크** (⭕0 △3 ❌1, Q5 미답)
+  - Q1 비밀번호 비교는 누가? → "CustomUserDetailsService" ❌ → Security(`DaoAuthenticationProvider`)가 `PasswordEncoder.matches`. 우리는 찾기만(③), 비교는 Security(④). 실수하기 쉬운 보안 코드는 검증된 쪽에
+  - Q2 loginProcessingUrl이면 왜 @PostMapping 불필요? → "Security login을 쓰니까" △ → **Filter가 컨트롤러보다 먼저 가로채 인증·응답을 끝냄** → 컨트롤러까지 안 감
+  - Q3 세션에 무엇이? → "SECURITY_CONTEXT" △ → `SPRING_SECURITY_CONTEXT` = SecurityContext(Authentication → principal CustomUserDetails → Member + 권한), Security가 자동 저장 vs 예전 loginUser(Member, 직접 setAttribute)
+  - Q4 버튼 숨기면 남의 리뷰 삭제 완전 불가능? → "네" △ → 결과는 맞지만 이유는 서버: URL 규칙(302) + Service ForbiddenException(403). 버튼 숨김은 편의(Talend로 직접 POST 가능)
+  - Q5 (미답) 평문이면 `{bcrypt}` 없어 no PasswordEncoder mapped → PasswordEncodingTest로 각자 평문 encode(건너뛰기, @Transactional 없음, 1회), 가입은 signUp에서 encode
+
+### 🛠️ 트러블슈팅
+- **(2026-12-02) `.with(user(...))`로 바꿔도 @WebMvcTest 6개 실패**: `addFilters = false`라 세션의 로그인 정보를 SecurityContext로 올려 줄 Filter가 없음 → `TestSecurityContextHolder`로 직접 넣는 `loginAs` 헬퍼로 해결 시도. 교훈: "세션에 넣고 Filter가 꺼낸다"는 Security 구조가 테스트에도 그대로 적용
+- **(2026-12-01) 아이디·비밀번호가 틀려도 403**: 유력 원인 = 앞서 성공한 로그인(권한 0개, `!` 버그)이 세션에 남음 → 같은 JSESSIONID면 로그인 화면 없이 바로 권한 검사 → 403. 실패한 로그인 시도는 기존 로그인 상태를 지우지 않음. 정상이면 틀린 비밀번호 = `/login?error`. 확인: 시크릿 창 전부 닫기(시크릿끼리 쿠키 공유) 또는 `/logout` → 재시도
+  - 이후: 교육생 "맞는 비밀번호로도 로그인 안 됨". 코드(`!` 수정 포함)는 정상 → 진단: `logging.level.org.springframework.security=debug` 임시 추가, 로그인 후 URL·Console 실패 문구·DB `LEFT(password,15)` 확인 요청 (UsernameNotFound / Bad credentials / no PasswordEncoder mapped 표)
+  - 교육생 질문 "getAuthorities가 문제인가?" → 아님(로그인 성공 후 ⑤ 단계, 틀리면 로그인 후 403). 지금 증상은 ③·④
+  - debug 로그: `InternalAuthenticationServiceException`, "Authentication service failed internally for user 'user@matzip.com'" → Bad credentials·UsernameNotFound 아님 = **③ loadUserByUsername 안에서 예상 못 한 예외**(DB 오류·NPE 등을 Security가 감쌈). 입력이 메모리 연습 계정(user@)인데도 UsernameNotFound가 아니라 내부 실패 → 회원 조회 과정 자체가 깨짐. 요청: 스택 트레이스 맨 마지막 `Caused by:`, wook@matzip.com으로도 시도
+  - ✅ **교육생이 직접 원인 발견**: `CustomUserDetailsService`의 `private MemberDao memberDao;`에 **`final` 없음** → `@RequiredArgsConstructor`가 빈 생성자 생성 → 주입 안 됨(앱은 정상 시작) → `memberDao` null → NPE → Security가 InternalAuthenticationServiceException으로 감쌈. 교훈: 생성자 주입 = final + @RequiredArgsConstructor 세트(final이면 누락 시 컴파일 에러), 감싼 예외는 Caused by를 따라가기. 다음: wook 로그인·?error 확인, security debug 줄 삭제
+  - → `final` 추가 후 **wook@matzip.com/123 로그인 → 글쓰기 화면 ✅, 틀린 비밀번호 → ?error ✅** (DB 회원 Security 로그인 성공)
+- **(2026-12-01) 12-2 마무리 명세**: `UserDetailsServiceTest.loadUser_admin()`을 DB 계정 기준으로(이메일 wook@matzip.com, matches "123", ROLE_ADMIN 유지, 주석 수정) → CustomUserDetailsService+CustomUserDetails+DB 암호문 통합 확인. **교육생 요청으로 튜터 수정**: wook@/123, instanceof CustomUserDetails, getUsername()=이메일 검사 추가, 새 `loadUser_notFound()`(없는 이메일 → UsernameNotFoundException). JUnit 결과 대기 → 다음 12-3
+
+### ❓ 내가 한 질문
+- **(2026-12-02) 테스트 통과했는데 뭐가 문제였나?** → 1단계: 컨트롤러가 SecurityContext를 보는데 테스트는 세션 loginUser → null. 2단계: `user()`는 세션 저장소에 넣고 Filter가 SecurityContext로 올려 주는 방식 → addFilters=false면 올려 줄 Filter 없음. 해결: `TestSecurityContextHolder`로 직접. 실제 앱 구조(세션 저장 → Filter가 꺼냄 → 컨트롤러 사용)가 테스트에도 그대로. SecurityConfigTest는 Filter가 켜져 있어 @WithMockUser 동작
+- **(2026-12-02) 쿠키는 페이지마다 분리되나?** → 탭이 아니라 **사이트(도메인) 단위**, 모든 탭이 공유(시크릿 창은 일반과 별도, 시크릿끼리 공유). 브라우저는 "요청이 가는 곳"의 쿠키를 붙이고 "보낸 페이지"는 원래 안 따짐 → CSRF 원인. 악성 JS는 쿠키 값을 못 읽음(SOP) → 보내기는 되고 읽기는 안 됨 → 토큰 방어 성립. 보충: SameSite(Lax 기본 = 다른 사이트 POST엔 쿠키 안 붙임)로 어려워졌지만 토큰이 여전히 기본 방어
+- **(2026-12-02) CSRF 배웠나?** → M11에서 개념(쿠키 자동 첨부 악용, 토큰 방어, GET 미검사, 우리 form 403) 배움. 토큰 직접 넣는 실습은 교안도 미룸 → 12-3은 교안대로 csrf disable
+- **(2026-12-02) form에 토큰을 숨기면 단순 URL 접근은 막히나?** → ① 주소창·링크·img = **GET → 검사 안 함(통과)** → 데이터 바꾸는 기능을 GET으로 만들면 보호 못 받음(`<img src=".../delete">` 공격) = 삭제를 POST로 만든 이유 ② 토큰 없는 POST·PUT·DELETE → 403. 악성 사이트는 우리 화면을 안 거쳐 토큰 값을 모름. 보충: UPDATE는 SQL, HTTP는 PUT/PATCH / form은 GET·POST만, PUT·DELETE(fetch)는 헤더 `X-CSRF-TOKEN`(`<sec:csrfMetaTags>`)
+- **(2026-12-01) 지금 하는 작업 흐름을 차근차근?** → 목표 / 12-1-①~12-2-② 표 / 로그인 순서 ①POST /login ②필터 ③`loadUserByUsername`(없으면 UsernameNotFound) ④`matches`(Bad credentials → /login?error) ⑤`getAuthorities` → 세션 저장 ⑥원래 주소 + hasRole. 오늘 문제를 흐름에 대 봄(403 = ⑤ 버그, 틀린 비밀번호 403 = 세션 잔존, 지금 = ③ or ④ 미확인)
+- **(2026-12-01) `new CustomUserDetails(member)` — 생성자가 없는데 어떻게?** → `@RequiredArgsConstructor`가 **final 필드 + Lombok `@NonNull` 필드**를 받는 생성자를 컴파일 때 생성(+ null 검사). Service들의 `final` 필드 생성자 주입과 같은 패턴(차이: CustomUserDetails는 빈이 아니라 new). STS Outline 뷰로 확인, `@Data`가 getMember/setMember
+- **(2026-12-01) 로그인 실패로 403 페이지에 가면 왜 "리뷰 목록" 링크가 있나?** → 그 화면은 M8의 `error/403.jsp`(마지막 줄 링크). 상황 정정: 로그인 **실패**면 `/login?error`, 지금은 **로그인 성공 + 권한 0개**(`!` 버그) → `hasRole("USER")` 거절 → Security `sendError(403)` → Advice 안 거치고 Boot `/error` → 상태 코드로 `error/403.jsp`(`msg` 없음). 예측대로 동작. 💅 403.jsp 주석에 "Security 403도 이 화면" 보태기 제안
+- **(2026-12-01) PasswordEncodingTest는 왜 일부러 롤백이 안 되게 하나?** (교육생은 "붙이나요?"로 질문 → 붙이지 않음으로 정정) → 테스트의 `@Transactional` = 끝나면 무조건 롤백(검사 후 원상복구가 목적). 이 테스트는 **DB를 실제로 바꾸는 작업**이 목적 → 붙이면 안의 assert는 통과(같은 트랜잭션)하지만 롤백돼 DB는 평문 그대로 = 초록불인데 아무것도 안 바뀜. 테스트로 만든 이유: Spring 빈을 쓰며 STS에서 한 번 실행하기 편해서(실무는 마이그레이션 스크립트 등)
+- **(2026-12-01) `UserDetailsService`는 어디 있나?** → ① 우리 코드: `SecurityConfig.userDetailsService()` 빈(역할=인터페이스, 구현체=`InMemoryUserDetailsManager`) ② 인터페이스 정의: `org.springframework.security.core.userdetails.UserDetailsService`(STS F3), 메서드는 `loadUserByUsername` 하나 → 12-2에서 `CustomUserDetailsService`가 구현
+
+### ⏭️ 남은 일
+- [x] 12-1 role 컬럼 + 비밀번호 암호화(DAO·PasswordEncodingTest) + 회원가입 encode (2026-12-01)
+- [x] 12-2 `CustomUserDetails` + `CustomUserDetailsService`, InMemory 빈 삭제 (2026-12-01·02) — `MemberService.login` 은퇴는 12-3으로
+- [x] 12-3 csrf disable, logout·formLogin을 우리 주소로, MemberController 로그인 POST·로그아웃 제거 (2026-12-02, login() 본문 교체만 남음)
+- [x] 12-4 `@AuthenticationPrincipal`(Review·ReviewRest), JSP sec 태그(index·detail), 테스트 `loginAs`(TestSecurityContextHolder), addFilters=false 유지 (2026-12-02)
+- [x] 12-5 Remember-Me (2026-12-02)
+- [x] 12-6 👀 메서드 보안 (2026-12-02)
+- [x] 셀프 체크 (2026-12-02, ⭕0 △3 ❌1 + Q5 미답)
+- [ ] Notion 업로드 → 학습 정리 스레드 담당
+- [ ] 정리(M13 전 또는 시작 때): schema.sql 2곳(DROP DATABASE 제거, role을 CREATE TABLE 안으로), 주석 블록 삭제(SecurityConfig InMemory·import, MemberController login·logout, index.jsp 옛 c:choose), LoginCheckInterceptor 클래스·WebConfig 주석 삭제, UserDetailsServiceTest 주석 비밀번호 123→111
+
+### 📌 다음 세션 시작점
+**(2026-12-02) M12 완료 ✅ → 다음: M13 JWT로 REST API 인증** (`PLAN.md` M13). 시작 전 위 ⏭️ 정리 목록부터. 교안 Notion [JWT] 먼저 읽고 개념(Session vs JWT)부터 설명. 샘플 FW_13(zip 있음). ADMIN 계정 wook@matzip.com / 111. 커밋: M11·M12 변경 아직 커밋 안 함(요청 시 main, Claude 서명 없음, application.properties 줄바꿈 제외)
+
+<details><summary>지난 📌 (M12 진행 중)</summary>
+
+**(2026-12-02) M12: 12-1~12-4 완료(전체 테스트 통과). 다음: 12-5 Remember-Me → 12-6 메서드 보안(설명) → 셀프 체크. 남은 정리: ReviewRestController 안 쓰는 import(HttpSession·Member), MemberServiceImpl.login() 본문 → UnsupportedOperationException, schema.sql 2곳, M12 끝에 SecurityConfig·MemberController·index.jsp 주석 블록과 LoginCheckInterceptor·WebConfig 주석 정리. ⚠️ ADMIN 계정 비밀번호는 "111"(교육생이 테스트에서 수정)**
+
+</details>
+
+<details><summary>이전 📌</summary>
+
+**(2026-12-01) M12: 12-1 완료(DB 비밀번호 암호화됨, ADMIN = wook@matzip.com / 123). 12-2 거의 완료 — DB 회원 Security 로그인 성공(Security 기본 /login 화면). `UserDetailsServiceTest` DB 계정 기준 수정 대기 → 다음 12-3(우리 login.jsp, MemberController 로그인·로그아웃 제거, MemberService.login 은퇴, csrf).** `application.properties`의 security debug 줄 삭제 확인. schema.sql 수정 2개(DROP DATABASE 제거, ALTER → CREATE TABLE 안) 아직
 </details>

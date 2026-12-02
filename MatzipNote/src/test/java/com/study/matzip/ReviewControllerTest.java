@@ -4,32 +4,37 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.study.matzip.controller.ReviewController;
 import com.study.matzip.exception.ForbiddenException;
 import com.study.matzip.exception.RecordNotFoundException;
 import com.study.matzip.model.dto.Member;
 import com.study.matzip.model.service.ReviewService;
+import com.study.matzip.security.dto.CustomUserDetails;
 
 // 웹 계층만 로딩(web slice): ReviewController + @ControllerAdvice(MvcExceptionHandler) + WebMvcConfigurer(WebConfig)
 // Service·DAO·DB는 로딩하지 않는다 → Tomcat 없이, DB 없이 Controller만 검증
 @WebMvcTest(ReviewController.class)
+// M11~M12: addFilters = false → Security Filter 없이 "컨트롤러 로직"만 검사 (URL 보안 규칙은 security/SecurityConfigTest가 검사)
+//          로그인은 세션 대신 .with(loginAs(member))로 SecurityContext에 직접 넣는다 → @AuthenticationPrincipal로 들어감
+@AutoConfigureMockMvc(addFilters = false)
 public class ReviewControllerTest {
 
 	@Autowired
@@ -38,6 +43,19 @@ public class ReviewControllerTest {
 	// @WebMvcTest는 Service를 올리지 않음 → 이게 없으면 ReviewController 생성 시 NoSuchBeanDefinitionException
 	@MockitoBean
 	ReviewService reviewService; // 대역 배우: 대사를 정하지 않으면 아무것도 안 함(null/0 반환)
+
+	// 로그인한 척: CustomUserDetails를 SecurityContext에 직접 넣는다 → 컨트롤러의 @AuthenticationPrincipal로 들어감
+	// (addFilters = false라 SecurityMockMvcRequestPostProcessors.user()는 못 씀:
+	//  user()는 세션 저장소에 넣고 "Filter가 꺼내 주길" 기다리는데, 꺼내 줄 Filter가 없다)
+	// TestSecurityContextHolder는 spring-security-test가 테스트마다 자동으로 비워 준다
+	private RequestPostProcessor loginAs(Member member) {
+		CustomUserDetails details = new CustomUserDetails(member);
+		return request -> {
+			TestSecurityContextHolder.setAuthentication(
+					UsernamePasswordAuthenticationToken.authenticated(details, null, details.getAuthorities()));
+			return request;
+		};
+	}
 
 	// ① 남의 리뷰 삭제 → Controller는 ForbiddenException을 잡지 않음 → MvcExceptionHandler → 403 + error/403
 	@Test
@@ -48,8 +66,8 @@ public class ReviewControllerTest {
 		doThrow(new ForbiddenException("작성자가 아니어서 접근 할 수 없습니다."))
 				.when(reviewService).deleteReview(1, 2);
 
-		// When: 로그인한 척(sessionAttr) 하고 POST /review/1/delete
-		mockMvc.perform(post("/review/1/delete").sessionAttr("loginUser", loginUser))
+		// When: 로그인한 척(loginAs) 하고 POST /review/1/delete
+		mockMvc.perform(post("/review/1/delete").with(loginAs(loginUser)))
 				.andDo(print()) // 요청·Handler·Model·View·응답을 Console에 출력 (디버깅용)
 				// Then: Advice가 상태 코드와 화면을 바꿨는지
 				.andExpect(status().isForbidden())
@@ -57,23 +75,6 @@ public class ReviewControllerTest {
 				.andExpect(model().attribute("msg", "작성자가 아니어서 접근 할 수 없습니다."));
 	}
 
-	// ② 로그인 없이 작성 → 로그인 화면으로 redirect, Service는 한 번도 불리지 않아야 한다
-	@Test
-	void write_notLoggedIn_redirectToLogin() throws Exception {
-		// Given: 세션에 loginUser 없음 (아무것도 하지 않음)
-
-		// When
-		mockMvc.perform(post("/review/write")
-						.param("title", "제목")      // 파라미터는 항상 문자열
-						.param("content", "내용")
-						.param("rating", "5"))
-				// Then
-				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/member/login"));
-
-		// 로그인 검사에서 막혔으니 저장(Service 호출)까지 가면 안 된다
-		verify(reviewService, never()).writeReview(any(), any());
-	}
 
 	// ======================================================================
 	// M8 목표 테스트 (튜터 세팅, 2026-11-24)
@@ -103,7 +104,7 @@ public class ReviewControllerTest {
 		when(reviewService.getReviewForEdit(1, 2))
 				.thenThrow(new ForbiddenException("작성자가 아니어서 접근 할 수 없습니다."));
 
-		mockMvc.perform(get("/review/1/edit").sessionAttr("loginUser", loginUser))
+		mockMvc.perform(get("/review/1/edit").with(loginAs(loginUser)))
 				.andDo(print())
 				.andExpect(status().isForbidden())
 				.andExpect(view().name("error/403"));
@@ -114,7 +115,7 @@ public class ReviewControllerTest {
 	//    (교육생 요청으로 튜터 작성)
 	@Test
 	void detail_notFound_404() throws Exception {
-		// Given: 값을 반환하는 메서드 → when().thenThrow() 순서. 상세는 로그인 불필요 → sessionAttr 없음
+		// Given: 값을 반환하는 메서드 → when().thenThrow() 순서. 상세는 로그인 불필요 → loginAs 없음
 		when(reviewService.selectDetail(999))
 				.thenThrow(new RecordNotFoundException("찾을 수 없는 리뷰 입니다."));
 

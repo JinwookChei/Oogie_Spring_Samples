@@ -1,3 +1,4 @@
+DROP DATABASE IF EXISTS matzip;
 CREATE DATABASE IF NOT EXISTS matzip;
 USE matzip;
 
@@ -36,3 +37,10 @@ VALUES (1, '을지로 노포 냉면', '육수가 진하고 면이 쫄깃하다. 
 
 INSERT INTO review (mno, title, content, rating)
 VALUES (1, '회사 앞 김밥집', '무난하다. 바쁠 때 빨리 먹기 좋음.', 3);
+
+ALTER TABLE member ADD role VARCHAR(10) NOT NULL DEFAULT 'USER';
+
+INSERT INTO member (email, password, name, role) VALUES ('wook@matzip.com', '111', '최진욱', 'ADMIN');
+
+SELECT * FROM member;
+SELECT * FROM review;

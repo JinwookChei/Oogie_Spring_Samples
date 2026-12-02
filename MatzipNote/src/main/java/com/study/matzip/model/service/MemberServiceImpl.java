@@ -1,5 +1,6 @@
 package com.study.matzip.model.service;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,8 @@ public class MemberServiceImpl implements MemberService {
 	private final MemberDao memberDao;
 	
 	private final ReviewDao reviewDao;
+	
+	private final PasswordEncoder passwordEncoder;
 
 	@Override
 	public int signUp(Member member) {
@@ -31,7 +34,10 @@ public class MemberServiceImpl implements MemberService {
 			// RuntimeException 계열이라 throws 선언 불필요 (커스텀 예외는 M3에서)
 			throw new IllegalArgumentException("이미 가입된 이메일입니다: " + member.getEmail());
 		}
-
+		
+		String encodedPassword = passwordEncoder.encode(member.getPassword());
+		member.setPassword(encodedPassword);
+		
 		// 2. 등록
 		// 반환값(영향받은 행 수) 검사는 하지 않는다:
 		// insert가 실패하면 0이 아니라 예외(DataAccessException)가 나기 때문
@@ -43,15 +49,10 @@ public class MemberServiceImpl implements MemberService {
 		return member.getMno();
 	}
 	
+	@Deprecated
 	@Override
 	public Member login(String email, String password) {
-		Member mem = memberDao.selectByEmail(email);
-		if(mem == null || !mem.getPassword().equals(password)) {
-			throw new IllegalArgumentException("이메일 또는 비밀번호가 틀렸습니다.");
-		}
-		mem.setPassword(null);
-		log.info("로그인 성공 {}", mem.getMno());
-		return mem;
+		throw new UnsupportedOperationException("로그인은 Spring Security가 처리");
 	}
 	
 	@Override
